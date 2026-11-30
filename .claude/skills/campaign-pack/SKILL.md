@@ -118,6 +118,19 @@ Clips are **edited**, not trimmed: `reels\edit_viral.py` (format in its docstrin
    (`ffmpeg -i clips\<id>.mp4 -vf "fps=2,scale=180:-1,tile=12x2" -frames:v 1 check.jpg`): each beat shows what its
    caption says, hook and captions readable and inside the safe zone, nothing from the violence list, no beat
    that's dark or empty. Fix `edit.json` and re-render until every clip passes. Check each cover too.
+4. **Pass mark (no clip ships below it).** `reels\predict.py <slug>` scores every rendered clip out of 100 and
+   lists the weak seconds and the fix for each. The pass mark is the channel's `min_score` in `channels.json`
+   (default 80). For every clip marked FIX:
+   - apply its fixes in `edit.json` with real edit changes only: open on a stronger shot, split or shorten long
+     beats, cut to another shot, trim dead seconds, brighten, add the missing caption, change the length;
+   - render that clip again and score it again. Up to **3 rounds** per clip.
+   - Still below the mark after 3 rounds: the moment is the problem. Replace it with the next best candidate
+     from step 4 and start it fresh; if there is none, drop the clip.
+   - Never raise a score with flashes, shakes, noise or filler cuts that add nothing: that is low-quality
+     editing, and the eye check in step 3 must still pass after every change.
+   The user does not review scores. Don't ask them to. Report in the summary only: each shipped clip's score,
+   how many needed fixing, and any that were replaced or dropped and why. Scores are saved in
+   `clips\scores.json` and the learning loop compares them with real results.
 
 ## 5b. Talking footage (podcasts, streams, shows, interviews)
 When the footage is people talking, the clip is built from the **words**, not from visual moments:
@@ -136,7 +149,8 @@ When the footage is people talking, the clip is built from the **words**, not fr
    in the spec only if it keeps picking the wrong person.
 5. Render with `reels\edit_viral.py` and check each clip at 2 fps as in step 5: the speaker is the one framed in
    every beat, the face is whole and not cut by a tile edge, captions match the speech, no cut lands mid-word.
-   No sound effects or flashes on talking clips unless the brief's style is loud.
+   No sound effects or flashes on talking clips unless the brief's style is loud. Then the pass mark (step 5,
+   point 4) applies to talking clips too.
 
 ## 6. Plan
 1. Write `plan\posts.json` (fields as in `campaigns\_template\plan\posts.json`):

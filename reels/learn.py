@@ -90,6 +90,7 @@ def clip_features(channel: str) -> list[dict]:
         for p, v in (rules.get("platforms") or {}).items():
             if v and v.get("per_1k") and v.get("min_payout") is not None:
                 need[p] = v["min_payout"] / v["per_1k"] * 1000
+        scores = load(folder / "clips" / "scores.json", {})
         for post in load(folder / "plan" / "posts.json", []):
             cid = Path(post.get("file", "")).stem
             e = edits.get(cid, {})
@@ -103,6 +104,7 @@ def clip_features(channel: str) -> list[dict]:
                  "layout": e.get("layout"), "frame": e.get("frame"),
                  "labels": any(b.get("label") for b in beats), "captions": any(b.get("text") for b in beats),
                  "tags": e.get("tags") or post.get("tags") or {}, "views_to_get_paid": need,
+                 "score": (scores.get(cid) or {}).get("score"),
                  "urls": {pl: (sched.get((post.get("id"), pl)) or {}).get("url") for pl in post.get("platforms", [])}}
             out.append(f)
     return out
@@ -181,6 +183,7 @@ def cmd_build(channel: str) -> None:
                    "layout": f.get("layout"), "frame": f.get("frame"),
                    "labels": f.get("labels") if f else None, "captions on screen": f.get("captions") if f else None,
                    "post hour (IST)": None if hour is None else f"{hour:02d}:00",
+                   "pre-publish score": None if f.get("score") is None else ("90+" if f["score"] >= 90 else "80-89" if f["score"] >= 80 else "70-79" if f["score"] >= 70 else "under 70"),
                    "platform": r.get("platform"), **{f"tag: {k}": v for k, v in (f.get("tags") or {}).items()}}}
         posts.append(p)
 

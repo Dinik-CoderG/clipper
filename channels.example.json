@@ -37,7 +37,8 @@
     "watchlist": [
       "example_gaming_page",
       "another_niche_page"
-    ]
+    ],
+    "min_score": 80
   },
   {
     "id": "example.shorts",
@@ -72,6 +73,7 @@
     "watchlist": [
       "example_gaming_page",
       "another_niche_page"
-    ]
+    ],
+    "min_score": 80
   }
 ]

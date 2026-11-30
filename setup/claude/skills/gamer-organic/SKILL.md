@@ -115,6 +115,10 @@ getting hurt, first reactions to a new official trailer (Nintendo only, see `own
    a short hook above the monitor, no `frame`/`layout` keys, then run `reels\edit_viral.py <folder>`. Set
    `focus` so the NPC's face sits in the middle of the screen, and use a gentle `zoom` push-in so the face fills
    the monitor. No captions burned in unless there's speech.
+4b. **Pass mark.** `reels\predict.py <folder>`: every clip must reach the channel's `min_score` (default 80).
+   Fix and re-render clips marked FIX (real edit changes only, up to 3 rounds), then replace or drop what still
+   fails, exactly as in the campaign-pack skill's pass-mark step. The user doesn't review scores; report them in
+   the summary.
 5. **Covers.** `edit_viral.py` writes one per clip; set `cover_at` in `edit.json` to the moment the reaction
    peaks.
 6. **Voice (optional).** Only if the user wants it for this series: 1 short line in the user's voice per clip via

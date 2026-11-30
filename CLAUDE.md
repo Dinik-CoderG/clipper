@@ -29,10 +29,13 @@ analyze.py · subs.py · gore_check.py · find_moments.py (ranks moments: hook, 
 brightness, YouTube replay heatmap) · edit_viral.py (beats: cuts, zooms, word captions, end card; no whoosh; top quality, no size limit) ·
 make_photo_frame.py (builds the desk frames in frames\ from the real desk photos) · speech_edit.py + speaker.py + transcribe.py (talking footage: word-timed captions, pause/um trimming,
 full-screen framing on whoever is speaking, GPU transcription) · make_setup_frame.py (old
-drawn frame, not used) · render.py (old TV-frame style) · make_covers.py · check_plan.py (rules check, writes schedule.csv/.ics) ·
+drawn frame, not used) · render.py (old TV-frame style) · predict.py (pre-publish score out of 100 with weak seconds and fixes; the pass-mark gate) · make_covers.py · check_plan.py (rules check, writes schedule.csv/.ics) ·
 voice.py (+ voice_worker.py in .venv-voice) · templates\plan_pdf_template.py
 
 ## Rules that always apply
+- Pass mark: no clip ships below the channel's `min_score` (`channels.json`, default 80) on `reels\predict.py`.
+  The agent fixes the edit and re-renders (3 rounds), then replaces or drops the clip. The user never reviews
+  scores by hand; the summary reports them. Real edit changes only, never filler effects to move the number.
 - Clip quality comes first: never shrink, shorten or recompress a clip to fit an upload limit. Clips over 10 MB
   (Claude in Chrome's upload limit) are scheduled by the user by hand and listed in the summary.
 - Never read or print `.env` (API keys).
