@@ -24,3 +24,13 @@ AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
 LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
+
+## Other third-party tools (not copied into this folder)
+
+- **open-higgsfield-skills** (https://github.com/mojomast/open-higgsfield-skills, MIT, (c) 2026 Kyle Durepos):
+  downloaded by `setup\setup_aigen.ps1` at commit 5a1a2d4 into `vendor\open-higgsfield-skills`; its skills are
+  copied unchanged to `aigen\.claude\skills`. The models it drives have their own licences: see its
+  `THIRD_PARTY_LICENSES.md` and `licenses\`.
+- **VoiceStudio** (https://github.com/debpalash/VoiceStudio, AGPL-3.0): a separate program the user installs.
+  `reels\voice_vs.py` only calls its local API; none of its code is in this project. Its model weights have
+  their own licences (the default OmniVoice weights are non-commercial).

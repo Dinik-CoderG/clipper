@@ -30,6 +30,12 @@ engine, `reels\`). Python: `.venv\Scripts\python.exe -P` from the project folder
   mainly the POV NPC-reaction series, planned around the campaign posts.
 - Voice for organic posts: one-time `setup_voice.ps1`, then `reels\voice.py enroll <recording>`; per clip
   `voice.py make` → `render.py` → `voice.py mix`. The voice sample lives in `likeness\` and never leaves this PC.
+  Two engines: Chatterbox (default) or VoiceStudio (`voice.py make <folder> --engine voicestudio`; the VoiceStudio
+  app must be installed and open; it is reached only at 127.0.0.1, see `reels\voice_vs.py`). VoiceStudio's default
+  model is non-commercial: use a model whose licence allows commercial use.
+- **AI-generated video** (`aigen\`, open-higgsfield-skills, MIT; install with `setup\setup_aigen.ps1`): organic
+  posts only, never campaigns; runs on Google Colab, not this laptop's GPU; every such post carries the AI label;
+  no real people, brand or game characters. Rules and how to run: `aigen\README.md`.
 
 ## Scripts (reels\)
 analyze.py · subs.py · gore_check.py · find_moments.py (ranks moments; with a transcript, talking footage is ranked from the words: whole sentences, opening line, stands alone, finished ending, and the channel's priors.json from learn.py's wording audit; otherwise hook, retention, payoff, visible change, loop,
@@ -37,7 +43,7 @@ brightness, YouTube replay heatmap) · edit_viral.py (beats: cuts, zooms, word c
 make_photo_frame.py (builds the desk frames in frames\ from the real desk photos) · speech_edit.py + speaker.py + transcribe.py (talking footage: word-timed captions, pause/um trimming,
 full-screen framing on whoever is speaking, GPU transcription) · make_setup_frame.py (old
 drawn frame, not used) · render.py (old TV-frame style) · predict.py (pre-publish score out of 100 with weak seconds and fixes, incl. the story arc: open high, spike in 10 s, keep peaking; the pass-mark gate) · make_covers.py · check_plan.py (rules check incl. the ~125-character feed cut on Instagram captions, writes schedule.csv/.ics) · retention.py (retention curve of one clip from YouTube Studio or a reel's Instagram insights: opening loss, drops named by beat, bleed) · hook_shapes.md (standing list of hook shapes that fit clips) ·
-voice.py (+ voice_worker.py in .venv-voice) · templates\plan_pdf_template.py
+voice.py (+ voice_worker.py in .venv-voice for Chatterbox, voice_vs.py for VoiceStudio) · templates\plan_pdf_template.py
 
 ## Rules that always apply
 - Pass mark: no clip ships below the channel's `min_score` (`channels.json`, default 80) on `reels\predict.py`.

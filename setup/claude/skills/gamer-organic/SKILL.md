@@ -125,6 +125,8 @@ getting hurt, first reactions to a new official trailer (Nintendo only, see `own
    peaks.
 6. **Voice (optional).** Only if the user wants it for this series: 1 short line in the user's voice per clip via
    `reels\voice.py` (see CLAUDE.md), and `"ai_voice": true` on cloned-voice posts so the AI label reminder fires.
+   The voice can come from Chatterbox (default) or VoiceStudio (`--engine voicestudio`, app open on this PC). The
+   first time VoiceStudio is available, make one clip with each and let the user pick by ear; keep using the pick.
    The reference format works without voice.
 7. **Captions.** (For organic posts the ig-\* and yt-\* writing skills may help: `/ig-caption` to see what the
    feed shows before "... more", `/ig-human` to strip machine-sounding wording, `/ig-carousel`, `/ig-story`,

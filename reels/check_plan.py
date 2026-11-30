@@ -81,6 +81,12 @@ def check_post(p: dict, rules: dict, root: Path) -> list[tuple[str, str]]:
                  f'after "...{first[IG_FEED_CUT - 30:IG_FEED_CUT].strip()}". Shorten it so the whole hook shows')
         elif len(lead) < 12:
             warn("the caption opens on tags or hashtags: the part the feed shows should be the hook line")
+    if p.get("ai_generated"):
+        if not p.get("organic"):
+            fail("AI-generated video on a campaign post: AI video is for organic posts only")
+        else:
+            warn("AI-generated video: turn on the AI label when scheduling (Instagram: AI info / Add AI label; "
+                 "YouTube: Altered or synthetic content = Yes)")
     plain = text
     for name in rules.get("allowed_names", []):   # official names from the brief, e.g. a map called "Kill Block"
         plain = re.sub(re.escape(name), " ", plain, flags=re.I)
