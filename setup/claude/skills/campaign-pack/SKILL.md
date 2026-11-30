@@ -154,6 +154,12 @@ Clips are **edited**, not trimmed: `reels\edit_viral.py` (format in its docstrin
      from step 4 and start it fresh; if there is none, drop the clip.
    - Never raise a score with flashes, shakes, noise or filler cuts that add nothing: that is low-quality
      editing, and the eye check in step 3 must still pass after every change.
+   **Finish.** When a clip has passed, run `reels\finish.py <slug>`: it sets the sound to the level the apps
+   expect (picture untouched), checks the file against each planned platform, and checks every text card against
+   the zones the apps cover with their own buttons and captions. Fix every FAIL (text under the bottom block or
+   the button column: re-render; a file problem: re-render with the standard settings) and read the warnings.
+   For a campaign whose sound is attached inside the app, set `"mute": true` on the clip so its sound is left
+   alone. A clip with a FAIL is not put in the plan, and `post_api.py` refuses it.
    The user does not review scores. Don't ask them to. Report in the summary only: each shipped clip's score,
    how many needed fixing, and any that were replaced or dropped and why. Scores are saved in
    `clips\scores.json` and the learning loop compares them with real results.

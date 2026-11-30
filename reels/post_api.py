@@ -15,7 +15,8 @@ How it posts
             --grace minutes after it; older ones are reported as missed, never posted late). Something has to
             call `run` every few minutes around post times: setup\register_poster.ps1 does that on this PC.
 What it will not post: anything not approved, anything changed since approval (caption, file, time), a clip
-that is missing, a clip not scored or under the channel's pass mark, or a post already logged in scheduled.json.
+that is missing, a clip not scored or under the channel's pass mark, a clip that hasn't passed finish.py, or a
+post already logged in scheduled.json.
 
 Keys (environment variables, or lines in C:\Clipper\.env which this script reads itself; they are never printed).
 <CH> = the channel id from channels.json in capitals with _ for other characters (my.channel -> MY_CHANNEL):
@@ -149,6 +150,7 @@ def plan(folder: Path) -> list[dict]:
     chan = channels().get(rules.get("channel"), {})
     approved = load(folder / "plan" / "approved.json", {}).get("posts", {})
     scores = load(folder / "clips" / "scores.json", {})
+    finish = load(folder / "clips" / "finish.json", {})
     logged = {(r.get("id"), r.get("platform")): r for r in log_rows(folder)}
     out = []
     for p in load(folder / "plan" / "posts.json", []):
@@ -173,6 +175,10 @@ def plan(folder: Path) -> list[dict]:
                 it["state"], it["block"] = "blocked", "clip has no pre-publish score: run predict.py"
             elif sc < chan.get("min_score", 80):
                 it["state"], it["block"] = "blocked", f"score {sc} is under the pass mark {chan.get('min_score', 80)}"
+            elif (finish.get(Path(p["file"]).stem) or {}).get("status") is None:
+                it["state"], it["block"] = "blocked", "clip hasn't been through finish.py (sound level, file and safe-zone check)"
+            elif finish[Path(p["file"]).stem]["status"] == "FAIL":
+                it["state"], it["block"] = "blocked", "finish.py: " + "; ".join(finish[Path(p["file"]).stem].get("fail", []))[:160]
             elif not rules.get("channel"):
                 it["state"], it["block"] = "blocked", "rules.json names no channel"
             out.append(it)

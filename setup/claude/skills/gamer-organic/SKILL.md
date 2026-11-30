@@ -124,7 +124,8 @@ getting hurt, first reactions to a new official trailer (Nintendo only, see `own
 4b. **Pass mark.** `reels\predict.py <folder>`: every clip must reach the channel's `min_score` (default 80).
    Fix and re-render clips marked FIX (real edit changes only, up to 3 rounds), then replace or drop what still
    fails, exactly as in the campaign-pack skill's pass-mark step. The user doesn't review scores; report them in
-   the summary.
+   the summary. Then `reels\finish.py <folder>` (sound level, file check, text clear of the apps' buttons), as in
+   campaign-pack; fix every FAIL.
 5. **Covers.** `edit_viral.py` writes one per clip; set `cover_at` in `edit.json` to the moment the reaction
    peaks.
 6. **Voice (optional).** Only if the user wants it for this series: 1 short line in the user's voice per clip via

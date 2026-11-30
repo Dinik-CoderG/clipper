@@ -36,3 +36,7 @@ SOFTWARE.
   their own licences (the default OmniVoice weights are non-commercial).
 - **last30days** (https://github.com/mvanhorn/last30days-skill, MIT, (c) 2026 Matt Van Horn): a Claude Code
   plugin the user installs; the `niche-research` skill calls it. None of its code is in this project.
+- **ffmpeg-skill** (https://github.com/kajisho5/ffmpeg-skill, MIT, (c) kajisho5): the loudness targets, platform
+  limits and safe-zone figures in `reels\finish.py` and `reels\edit_viral.py` follow its tables; no code copied.
+- **claude-shorts** (https://github.com/agricidaniel/claude-shorts, MIT): the idea of snapping cuts to real
+  silences in `reels\find_moments.py`; no code copied.

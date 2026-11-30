@@ -63,7 +63,10 @@ Commands: `/go`, `/new-campaign`, `/daily-clips`.
    with the weak seconds and the fix for each. No clip ships below the channel's `min_score` (default 80): the
    agent fixes the edit and re-renders, up to three rounds, then replaces or drops the clip. It is a check on
    the editing, not a forecast of views.
-6. **Plan and check** (`check_plan.py`): the brief's rules (tags, disclosure, hashtags, banned words), the
+6. **Finish** (`finish.py`): the sound is normalised to -14 LUFS with the picture copied untouched, the file is
+   checked against each planned platform, and every text card is checked against the zones the apps cover with
+   their own buttons and captions. A FAIL blocks the clip.
+7. **Plan and check** (`check_plan.py`): the brief's rules (tags, disclosure, hashtags, banned words), the
    roughly 125 characters of caption the Instagram feed shows, AI labels, then `schedule.csv` and
    `schedule.ics`.
 
@@ -116,7 +119,7 @@ nothing public happens without your yes.
 | Analysis | `analyze.py`, `transcribe.py`, `sound_events.py`, `judge.py`, `subs.py`, `gore_check.py`, `find_moments.py`, `twitch_moments.py`, `chat_peaks.py`, `chat_replay.py`, `audio_peaks.py`, `range_sheet.py`, `window_sheets.py` |
 | Footage | `fetch_windows.py`, `hls_window.py`, `av_offset.py`, `audio_offset.py`, `lipsync_check.py` |
 | Editing | `edit_viral.py`, `speech_edit.py`, `speaker.py`, `encode.py`, `make_photo_frame.py`, `make_covers.py`, `render.py` (older TV-frame style) |
-| Quality and plan | `predict.py`, `check_plan.py`, `post_api.py`, `templates\plan_pdf_template.py`, `local_clip_server.py` |
+| Quality and plan | `predict.py`, `finish.py`, `check_plan.py`, `post_api.py`, `templates\plan_pdf_template.py`, `local_clip_server.py` |
 | Campaigns | `rank_campaigns.py`, `campaign_status.py`, `campaign.py` |
 | Learning | `learn.py`, `scout.py`, `retention.py`, `hook_shapes.md` |
 | Voice | `voice.py`, `voice_worker.py`, `voice_vs.py` |
