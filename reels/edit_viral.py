@@ -231,7 +231,28 @@ def rich(draw, y, text, size, base=WHITE, hi=YELLOW, stroke=8, max_w=W - 120):
 
 
 OFFS = {}            # overlay file -> (x, y) where it sits on the 1080x1920 canvas
+BOXES = {}           # overlay file -> (x0, y0, x1, y1) of what is actually drawn on it (for the safe-zone check)
 CAP_BAND = (0, 1230, W, 1570)   # every caption card is cut to this same band (the caption track needs one size)
+
+
+# What the apps draw over a 9:16 video on a phone (Reels, Shorts, TikTok; the widest of the three): the header along
+# the top, the caption and audio block along the bottom, and the like / comment / share column on the right of the
+# lower half. Captions must stay clear of it. Figures follow the safe zones measured in kajisho5/ffmpeg-skill (MIT).
+SAFE_TOP, SAFE_BOTTOM, SAFE_RIGHT, SAFE_LEFT = int(H * 0.15), int(H * 0.78), int(W * 0.83), int(W * 0.06)
+CAP_MAX_W = 2 * (SAFE_RIGHT - W // 2)      # centred captions that stay left of the button column: 712 px
+CAP_Y = 1290
+
+
+def caption_card(draw, text, stroke=9):
+    """Draw one caption card inside the safe area: at most CAP_MAX_W wide and ending above the apps' bottom block.
+    A card that would need a third line gets a smaller size first, then moves up."""
+    probe = ImageDraw.Draw(Image.new("RGBA", (W, H)))
+    for size in (78, 72, 66, 60):
+        lines = round((rich(probe, 0, text, size, stroke=stroke, max_w=CAP_MAX_W)) / int(size * 1.15))
+        if lines <= 2:
+            break
+    y = min(CAP_Y, SAFE_BOTTOM - lines * int(size * 1.15) - 8)
+    return rich(draw, max(CAP_BAND[1] + 6, y), text, size, stroke=stroke, max_w=CAP_MAX_W)
 
 
 def overlay_png(path, fn, box=None):
@@ -240,7 +261,10 @@ def overlay_png(path, fn, box=None):
     card on every frame."""
     img = Image.new("RGBA", (W, H), (0, 0, 0, 0))
     fn(ImageDraw.Draw(img), img)
-    bb = box or img.getbbox() or (0, 0, 2, 2)
+    drawn = img.getbbox()
+    if drawn:
+        BOXES[str(path)] = [int(v) for v in drawn]
+    bb = box or drawn or (0, 0, 2, 2)
     bb = (bb[0] // 2 * 2, bb[1] // 2 * 2, min(W, (bb[2] + 1) // 2 * 2), min(H, (bb[3] + 1) // 2 * 2))
     img.crop(bb).save(path)
     OFFS[str(path)] = (bb[0], bb[1])
@@ -278,7 +302,7 @@ def caption_pngs(tmp, key, text, dur):
         phrase = words[g0:g0 + 3]
         marked = " ".join(f"*{x}*" if g0 + k == i else x for k, x in enumerate(phrase))
         p = tmp / f"cap_{key}_{i}.png"
-        overlay_png(p, lambda d, img, m=marked: rich(d, 1290, m.upper(), 78, stroke=9), box=CAP_BAND)
+        overlay_png(p, lambda d, img, m=marked: caption_card(d, m.upper()), box=CAP_BAND)
         out.append((p, i * per, (i + 1) * per))
     return out
 
@@ -321,7 +345,7 @@ def timed_caption_pngs(tmp, key, words, start, speed, dur):
         clean = [x[2].rstrip(".,;:") for x in ph]
         marked = " ".join(f"*{x}*" if k == wi else x for k, x in enumerate(clean))
         p = tmp / f"cap_{key}_{n}.png"
-        overlay_png(p, lambda d, img, m=marked: rich(d, 1290, m.upper(), 78, stroke=9), box=CAP_BAND)
+        overlay_png(p, lambda d, img, m=marked: caption_card(d, m.upper()), box=CAP_BAND)
         out.append((p, t0, t1))
     return out
 
@@ -677,6 +701,15 @@ def build_clip(root, clip, tmp):
         data = {}
     data[clip["id"]] = {"mb": round(size, 1), "seconds": round(total, 1), "upload": by}
     sizes.write_text(json.dumps(data, indent=1), encoding="utf-8")
+    # where every text card of this clip sits on the 1080x1920 picture: finish.py checks it against the zones the
+    # apps cover with their own buttons and captions
+    layout = root / "clips" / "layout.json"
+    try:
+        lay = json.loads(layout.read_text(encoding="utf-8"))
+    except Exception:  # noqa: BLE001
+        lay = {}
+    lay[clip["id"]] = [{"card": Path(k).stem, "box": v} for k, v in BOXES.items() if str(tmp) in k]
+    layout.write_text(json.dumps(lay, indent=1), encoding="utf-8")
 
 
 def assign_channel_frames(root, clips):
