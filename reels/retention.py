@@ -4,10 +4,12 @@ usage: retention.py <campaign> <clip id> --csv <retention.csv>
        retention.py <campaign> <clip id> --points "0:100,1:74,2:66,5:58,10:44,15:39"
        add --channel <channel> to also save the result in learn\<channel>\retention\<clip id>.json
 
-The curve comes from YouTube Studio (Analytics -> the Short -> Engagement -> audience retention). Either the
-downloaded export (two columns: position in seconds or percent, and percent still watching; ask the user before
-downloading it), or --points typed from the chart: "seconds:percent" pairs read off by hovering, 8 or more.
-Instagram has no retention curve in Insights; for reels use average play time against length (learn.py).
+The curve comes from YouTube Studio (Analytics -> the Short -> Engagement -> audience retention) or from a
+reel's own insights on Instagram (the retention chart under "Views"; it is in the Instagram app, and on
+instagram.com when the web shows it; the Business Suite content table does not have it). Either the downloaded
+export (two columns: position in seconds or percent, and percent still watching; ask the user before downloading
+it), or --points typed from the chart: "seconds:percent" pairs read off by hovering or from a screenshot the user
+sends, 8 or more. When no curve can be read, use average play time against length (learn.py).
 
 Reports three different problems, each with its own fix:
   OPENING   percent lost in the first 3 seconds (the hook and first frame)

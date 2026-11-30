@@ -32,6 +32,22 @@ Posts younger than 48 hours are still growing: pull them, but mark them `"young"
 Write the rows to `learn\<channel>\pulled_<date>.json` in the format in `reels\learn.py`, then
 `reels\learn.py add <channel> learn\<channel>\pulled_<date>.json` (it updates posts already stored).
 
+## 2a. Account status (Instagram, every review, read-only)
+A flat floor of views whatever the clip can mean the account or some reels aren't being recommended to
+non-followers at all (Instagram doesn't recommend reposted or unoriginal content, and restricts violent content).
+Check before blaming the edit:
+1. On instagram.com in Chrome open Settings → Account status (under "More info and support"). If the web doesn't
+   show it, ask the user to open Profile → menu → Account Status on the phone and send a screenshot or say what
+   it shows. Never tap "Request review", "Edit" or "Delete" there: reading only.
+2. Write `learn\<channel>\account_status.json`:
+   `{"checked": "<today>", "platform": "instagram", "recommendable": true | false | null,
+     "says": "<the status line as shown>", "limited": [{"url": "...", "caption": "first words", "reason": "<as shown>"}]}`
+   `recommendable` is null when the page couldn't be read. Numbers and wording only as shown.
+3. `learn.py build` prints it at the top of the playbook and keeps limited reels out of the hit/flop judging (a
+   restricted reel says nothing about the edit). If the account or reels are limited, say so first in the summary
+   to the user, with the reason shown, before any advice about hooks or moments. Don't appeal or change anything
+   without the user's yes.
+
 ## 2b. Scout the watchlist (once a week, read-only)
 The channel's `watchlist` in `channels.json` is 3-6 accounts in its niche that post what we could make with
 allowed footage. If it's empty, propose accounts (the channel's reference pages, or one
@@ -91,11 +107,13 @@ The playbook lists them under "Hits to remake" and "Flops that still need their 
   beat, and a different cover. Tag them `"test": "remake of <id>: <hook shape>"`. For a campaign clip the remakes
   count against the campaign's repost and submission limits and must each be a visibly different edit; never
   post the same cut twice. If the limits don't allow it, remake only for organic posts.
-- **YouTube hits and flops (at most 5 per review): where exactly did viewers leave?** Open the Short's
-  Analytics → Engagement → audience retention, read 8 or more points off the chart by hovering (seconds and
-  percent still watching), and run `reels\retention.py <campaign> <clip id> --points "0:100,1:74,..." --channel
+- **Hits and flops on either platform (at most 5 per review): where exactly did viewers leave?** YouTube: the
+  Short's Analytics → Engagement → audience retention. Instagram: the reel's own insights have a retention chart
+  (open the reel on instagram.com → View insights; if the web doesn't show the chart, ask the user for a
+  screenshot of it from the app). Read 8 or more points off the chart (seconds and percent still watching),
+  and run `reels\retention.py <campaign> <clip id> --points "0:100,1:74,..." --channel
   <channel>`. It names the beat on screen at each drop; use that in the lesson and change that beat in the
-  remake. Don't download the export without the user's yes. Instagram has no such curve: use the playbook's
+  remake. Don't download the export without the user's yes. When no curve can be read, use the playbook's
   "Where viewers stay and leave".
 - Rebuild (`learn.py build`) so the lessons print in the playbook. The next batch must follow every lesson.
 

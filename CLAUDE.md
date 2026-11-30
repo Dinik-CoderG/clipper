@@ -36,7 +36,7 @@ analyze.py · subs.py · gore_check.py · find_moments.py (ranks moments; with a
 brightness, YouTube replay heatmap) · edit_viral.py (beats: cuts, zooms, word captions, end card; no whoosh; top quality, no size limit) ·
 make_photo_frame.py (builds the desk frames in frames\ from the real desk photos) · speech_edit.py + speaker.py + transcribe.py (talking footage: word-timed captions, pause/um trimming,
 full-screen framing on whoever is speaking, GPU transcription) · make_setup_frame.py (old
-drawn frame, not used) · render.py (old TV-frame style) · predict.py (pre-publish score out of 100 with weak seconds and fixes; the pass-mark gate) · make_covers.py · check_plan.py (rules check incl. the ~125-character feed cut on Instagram captions, writes schedule.csv/.ics) · retention.py (YouTube retention curve of one clip: opening loss, drops named by beat, bleed) · hook_shapes.md (standing list of hook shapes that fit clips) ·
+drawn frame, not used) · render.py (old TV-frame style) · predict.py (pre-publish score out of 100 with weak seconds and fixes, incl. the story arc: open high, spike in 10 s, keep peaking; the pass-mark gate) · make_covers.py · check_plan.py (rules check incl. the ~125-character feed cut on Instagram captions, writes schedule.csv/.ics) · retention.py (retention curve of one clip from YouTube Studio or a reel's Instagram insights: opening loss, drops named by beat, bleed) · hook_shapes.md (standing list of hook shapes that fit clips) ·
 voice.py (+ voice_worker.py in .venv-voice) · templates\plan_pdf_template.py
 
 ## Rules that always apply

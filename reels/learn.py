@@ -337,7 +337,15 @@ def cmd_build(channel: str) -> None:
                 p["verdict"] = "flop"
                 flops.append(p)
 
-    audit = word_audit(posts)
+    status = load(folder / "account_status.json", {})
+    limited = {x.get("url") for x in status.get("limited", []) if x.get("url")}
+    for p in posts:
+        p["limited"] = p["url"] in limited
+        if p["limited"]:
+            p["verdict"] = "limited"
+    hits = [p for p in hits if not p["limited"]]
+    flops = [p for p in flops if not p["limited"]]
+    audit = word_audit([p for p in posts if not p["limited"]])
     held = sorted([p for p in posts if p["watch_pct"] is not None], key=lambda p: -p["watch_pct"])
     unmatched = [p for p in posts if not p["matched"]]
 
@@ -375,6 +383,22 @@ def cmd_build(channel: str) -> None:
           f"likes+comments: {fmt(med([p['engagement_pct'] for p in posts]), '%')}"]
     if paid:
         L.append(f"- campaign clips that reached their payout line: {sum(p['reached_paid_line'] for p in paid)} of {len(paid)}")
+    if "instagram" in base:
+        L += ["", "## Account status (is Instagram recommending this account at all?)"]
+    if "instagram" not in base:
+        pass
+    elif not status:
+        L.append("- NOT CHECKED YET. Before reading anything else into flat views, check Account status "
+                 "(channel-review skill, step 2a).")
+    else:
+        rec = status.get("recommendable")
+        L.append(f"- checked {status.get('checked', '?')}: "
+                 + ("content can be recommended to non-followers" if rec is True else
+                    "**CONTENT IS NOT BEING RECOMMENDED to non-followers. Fix this first: no hook or moment "
+                    "choice gets past it.**" if rec is False else "could not be read")
+                 + (f" (shown as: \"{status['says']}\")" if status.get("says") else ""))
+        L += [f"- limited reel: \"{(x.get('caption') or '')[:60]}\": {x.get('reason', '?')} · {x.get('url', '')}"
+              for x in status.get("limited", [])]
     L += ["", "## Do more of this (4+ posts, clearly above usual)"]
     L += [f"- **{t['feature']} = {t['value']}**: {t['x_usual']:g}x usual over {t['n']} posts ({t['confidence']}); "
           f"watched {fmt(t['watch_pct'], '%')}, shares/1K {fmt(t['shares_per_1k'])}" for t in keep] or ["- nothing proven yet"]

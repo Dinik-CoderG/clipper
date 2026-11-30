@@ -12,7 +12,9 @@ What the score measures (all from the file itself; nothing here knows the future
                frame 1, sound from the start. Instagram and YouTube both say viewers decide in the first seconds.
   pacing   25  how long the picture goes without a change (cut, clear movement). Talking clips are allowed
                longer, because the speech carries them. Every stretch that's too long is listed with its seconds.
-  hold     15  dead air: seconds with neither movement nor sound; a middle that sags.
+  hold     15  dead air: seconds with neither movement nor sound; a middle that sags. For clips of 10 s or
+               more, 40% of this part is the story arc: open high (not below the clip's own average), a spike
+               within the first 10 s, a new peak at least every 8 s, no flat stretch longer than 6 s.
   payoff   15  the strongest moment sits in the second half; no trailing nothing at the end; the end can loop.
   craft    15  captions over speech, readable brightness, a length the brief allows and that hasn't failed on
                this channel before.
@@ -165,6 +167,33 @@ def score_clip(path: Path, clip: dict, rules: dict, playbook: dict) -> dict:
     e = f["moved"][:body] + 0.02 * (f["db"][:body] > -40)
     sag = clamp(e[third:2 * third].mean() / max(1e-6, 0.5 * (e[:third].mean() + e[2 * third:].mean())), 0, 1.2)
     parts["hold"] = round(100 * clamp(1 - dead_s / max(1.5, 0.2 * dur)) * (0.6 + 0.4 * clamp(sag)))
+    if dur - cta >= 10:
+        # story arc: per-second energy as a percentile of this clip's own seconds
+        ns = body // FPS
+        mv_s = f["moved"][:ns * FPS].reshape(ns, FPS).mean(axis=1)
+        db_s = f["db"][:ns * FPS].reshape(ns, FPS).mean(axis=1)
+        ch_s = change[:ns * FPS].reshape(ns, FPS).max(axis=1)
+        rk = lambda x: np.argsort(np.argsort(x, kind="stable"), kind="stable") / max(1, len(x) - 1)  # noqa: E731
+        en = 0.45 * rk(mv_s) + 0.35 * rk(db_s) + 0.20 * ch_s
+        en = rk(en)
+        start, spike = float(en[:2].mean()), float(en[2:10].max())
+        blocks = [en[i:i + 8] for i in range(10, ns, 8) if len(en[i:i + 8]) >= 3]
+        repeak = float(np.mean([b.max() >= 0.8 for b in blocks])) if blocks else 1.0
+        flat = run = flat_at = 0
+        for i, x in enumerate(en):
+            run = run + 1 if x < 0.5 else 0
+            if run > flat:
+                flat, flat_at = run, i - run + 1
+        arc = (0.30 * clamp(start / 0.6) + 0.30 * clamp(spike / 0.9) + 0.25 * repeak
+               + 0.15 * clamp(1 - max(0, flat - 6) / 10))
+        parts["arc"] = round(100 * arc)
+        parts["hold"] = round(0.6 * parts["hold"] + 0.4 * 100 * arc)
+        if start < 0.4:
+            weak.append({"from": 0.0, "to": 2.0, "why": "opens below the clip's own average energy"})
+            fixes.append({"beat": 0, "do": "open on a stronger moment: start mid-action, at the point you'd normally reach a few seconds in"})
+        if flat > 6:
+            weak.append({"from": float(flat_at), "to": float(flat_at + flat), "why": f"flat for {flat} s: no peak"})
+            fixes.append({"beat": which_beat(bt, flat_at + 1.0), "do": "cut this stretch down or bring a peak forward into it"})
     if dead_s > 1.0:
         runs, s0 = [], None
         for i, x in enumerate(dead):

@@ -26,6 +26,11 @@ are ranked on the words as well as the picture:
 Sources longer than 15 minutes yield at most 6 moments, 30 min 10, 60 min 15, and picks from one source are
 spread at least 20 s apart and mixed across energy levels, so a batch isn't the same clip eleven times.
 
+Story arc (moments of 10 s or more, talking or not): a feed clip can't build slowly. The best ones open high
+(about 70 out of 100 for that source), spike within the first 10 seconds, then keep hitting new peaks with no
+flat stretch longer than 6 s. A moment with that shape gains up to 8%; a slow start or a long flat middle loses
+up to 8%, and the reason is listed.
+
 What worked before: if the campaign's channel (rules.json) has learn/<channel>/priors.json (written by
 learn.py build from real results), words that keep showing up in that channel's winners lift a moment by up
 to 12%, and words that only show up in posts that stayed flat lower it. A nudge, never a filter.
@@ -290,6 +295,32 @@ def prior_mult(priors: dict, text: str) -> tuple[float, list[str]]:
     return m, up[:4]
 
 
+def arc_score(curve: np.ndarray) -> tuple[float, list[str]]:
+    """Shape of a window's energy (values are 0..1 percentiles of the source, FPS per second)."""
+    if len(curve) < 10 * FPS:
+        return 0.5, []
+    notes = []
+    start = float(curve[:2 * FPS].mean())
+    spike = float(curve[2 * FPS:10 * FPS].max())
+    rest = curve[10 * FPS:]
+    blocks = [rest[i:i + 8 * FPS] for i in range(0, len(rest), 8 * FPS) if len(rest[i:i + 8 * FPS]) >= 3 * FPS]
+    repeak = float(np.mean([b.max() >= 0.8 for b in blocks])) if blocks else 1.0
+    sec = curve[: (len(curve) // FPS) * FPS].reshape(-1, FPS).mean(axis=1)
+    flat = run = 0
+    for x in sec:
+        run = run + 1 if x < 0.5 else 0
+        flat = max(flat, run)
+    if start < 0.5:
+        notes.append("slow start: opens below the source's usual energy")
+    if spike < 0.8:
+        notes.append("no spike in the first 10 s")
+    if flat > 6:
+        notes.append(f"flat for {flat} s in a row")
+    s = (0.30 * min(1.0, start / 0.7) + 0.30 * min(1.0, spike / 0.9) + 0.25 * repeak
+         + 0.15 * max(0.0, 1 - max(0, flat - 6) / 10))
+    return float(s), notes
+
+
 # ---------- window scoring ----------
 
 def score_source(name: str, src: Path, analysis: Path, args, heatmap_spec: str | None,
@@ -360,10 +391,15 @@ def score_source(name: str, src: Path, analysis: Path, args, heatmap_spec: str |
             vis = min(1.0, lum / DARK_LUMA) * min(1.0, con / FLAT_CONTRAST)
             score *= 0.4 + 0.6 * vis
             parts["visibility"] = round(vis, 3)
+            arc_notes = []
+            if L >= 10:
+                parts["arc"], arc_notes = arc_score(intensity[s:e])
+                score *= 0.92 + 0.16 * parts["arc"]
             if violent[s:e].any() and not args.keep_violence:
                 break
             if best is None or score > best["score"]:
                 best = {"start": s / FPS, "end": e / FPS, "score": score, "parts": parts, "dead": dead,
+                        "arc_notes": arc_notes,
                         "dark": lum < DARK_LUMA, "brightness": round(lum, 1), "colour": round(float(vf["sat"][s:e].mean()), 1),
                         "violent": bool(violent[s:e].any())}
         if not best:
@@ -442,6 +478,10 @@ def talk_candidates(name, sents, n, intensity, loud, vf, violent, replay, tags, 
             vis = min(1.0, lum / DARK_LUMA) * min(1.0, con / FLAT_CONTRAST)
             score *= 0.4 + 0.6 * vis
             parts["visibility"] = round(vis, 3)
+            arc_notes = []
+            if L >= 10:
+                parts["arc"], arc_notes = arc_score(0.5 * intensity[s:e] + 0.5 * energy_curve[s:e])
+                score *= 0.92 + 0.16 * parts["arc"]
             text = " ".join(x["text"] for x in sents[i:j + 1])
             pm, why = prior_mult(priors, text + " " + name.replace("_", " ").replace("-", " "))
             score *= pm * (1.05 if tags else 1.0)
@@ -449,7 +489,7 @@ def talk_candidates(name, sents, n, intensity, loud, vf, violent, replay, tags, 
                  "dark": lum < DARK_LUMA, "brightness": round(lum, 1), "colour": round(float(vf["sat"][s:e].mean()), 1),
                  "violent": bool(violent[s:e].any()), "source": name, "tags": tags, "talk": True,
                  "hook_line": first["text"], "last_line": last["text"], "text": text,
-                 "notes": lnotes + snotes + enotes,
+                 "notes": lnotes + snotes + enotes + arc_notes,
                  "energy_level": "high" if energy >= 0.66 else "calm" if energy < 0.45 else "medium",
                  "peak": float((s + int(np.argmax(intensity[s:e]))) / FPS)}
             if why:
@@ -504,6 +544,8 @@ def reasons(c: dict) -> list[str]:
         if p["standalone"] >= 1.0 and p["ending"] >= 0.75:
             out.append("stands alone, clean ending")
         out += c.get("notes", [])
+        if p.get("arc", 0) >= 0.85:
+            out.append("opens high and keeps peaking")
         out.append(f'{c["energy_level"]} energy')
         if c.get("prior"):
             out.append("words from past winners: " + ", ".join(c["prior"]))
@@ -514,6 +556,9 @@ def reasons(c: dict) -> list[str]:
         return out
     if c.get("prior"):
         out.append("words from past winners: " + ", ".join(c["prior"]))
+    if p.get("arc", 0) >= 0.85:
+        out.append("opens high and keeps peaking")
+    out += c.get("arc_notes", [])
     if p["hook"] >= 0.65:
         out.append("strong opening (busy first 1.5 s)")
     elif p["hook"] < 0.45:
@@ -688,6 +733,7 @@ def main() -> None:
         m["score"] = round(m["score"], 3)
         m["parts"] = {k: round(v, 3) for k, v in m["parts"].items()}
         m.pop("text", None)
+        m.pop("arc_notes", None)
     (analysis / "moments.json").write_text(json.dumps(moments, indent=1, ensure_ascii=False), encoding="utf-8")
 
     lines = ["| # | score | source | start-end | why | flags |", "|---|---|---|---|---|---|"]
