@@ -68,9 +68,11 @@ If the playbook lists "Hits to remake" from this campaign, include those remakes
 - Non-mp4 → `ffmpeg -i in.mov -c copy out.mp4`.
 
 ## 3. What's working
-If vidIQ tools are available: check credits, then at most 2 `vidiq_instagram_tiktok_outlier_search` calls for the
-campaign topic (last 14 days, min 10K views). Otherwise web search the campaign hashtag. Write
-`research\outliers.md`: winning formats, proof (views, × usual, link), and whether the allowed footage can do it.
+Run the **niche-research** skill for this channel with the campaign's subject added as a topic (it uses the
+`last30days` plugin when installed, otherwise vidIQ or a web search, and skips topics researched in the last 7
+days). Read `learn\<channel>\trends.md` and write `research\outliers.md` for this campaign: what people are
+reacting to this month, winning formats with proof (numbers as shown, link), and whether the allowed footage can
+do it. Tag clips made for a trend with `"trend": "<short name>"`.
 
 ## 4. Best moments, no violence
 1. `reels\analyze.py <slug>`, then `reels\gore_check.py <slug> <source>` for each source.
@@ -88,6 +90,18 @@ campaign topic (last 14 days, min 10K views). Otherwise web search the campaign 
    batch beats a padded one. Don't raise `--top` or lower `--floor` to hit a round number.
    It also reads `learn\<channel>\priors.json` (what the wording audit found in this channel's winners) and
    nudges matching moments up; the line "words from past winners" in `moments.md` shows where.
+   **Reactions.** If `models\yamnet.tflite` and the `mediapipe` package are present, run
+   `reels\sound_events.py <slug>` before find_moments: it hears laughter, screams, cheers and gasps, and moments
+   with a clear reaction (most of all a late one) rank higher. If they are missing, say so once in the summary
+   and carry on; getting the model is a 4 MB download that needs the user's yes.
+   **Judge every shortlisted moment (the nine-part score).** `reels\judge.py sheet <slug>`, then for each moment
+   open its strip, read its lines, and fill `analysis\judge.json`: one line of why first, then hook, emotion,
+   surprise, humor, clarity, payoff, talkability, shareability and rewatch, each 0-10 (5 = ordinary for this
+   footage, 8+ needs a reason you can point at), plus a hook text. `reels\judge.py apply <slug>` re-ranks (60%
+   signals, 40% judge), drops moments under the channel's `min_judge` (default 60) and rewrites
+   `clips_draft.json` with `judge` and `judge_weak` tags: keep those tags on the clips. Score what is in the
+   footage; never raise a number to keep a moment. If too few moments pass, look for better ones or make fewer
+   clips. The summary reports each clip's judge total next to its pre-publish score.
 3. **Look at the footage yourself; the scores only shortlist.** For every source you may use, make a timestamped
    sheet and open it:
    `ffmpeg -i <src> -vf "fps=1,scale=240:-1,drawtext=text='%{pts\:flt}':fontsize=20:fontcolor=yellow:box=1:boxcolor=black,tile=8x6" -frames:v 1 sheet.jpg`

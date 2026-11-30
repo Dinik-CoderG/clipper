@@ -16,8 +16,10 @@ engine, `reels\`). Python: `.venv\Scripts\python.exe -P` from the project folder
   playbook per channel; the other skills read it before every batch and tag clips so results can be traced.
 - **campaign-pack** skill (`/campaign-pack`, or "make the pack for this brief"): brief PDF in `inbox\` → edited
   clips, covers, posting-plan PDF, phone reminders (`schedule.ics`), then (one yes) scheduling via meta-schedule.
-- **meta-schedule** skill: schedules a plan's posts in Meta Business Suite (and YouTube Studio) through Claude in
-  Chrome. Needs Claude Code started with `claude --chrome`; one explicit yes for the whole listed schedule.
+- **meta-schedule** skill: schedules a plan's posts after one explicit yes for the whole listed schedule. Through
+  the official APIs when `reels\post_api.py check` says the channel is ready (no browser, no 10 MB limit; setup in
+  `setup\API_POSTING.md`), otherwise in Meta Business Suite and YouTube Studio through Claude in Chrome (needs
+  `claude --chrome`).
 - **ig-\* and yt-\* skills** (third-party, MIT, see `setup\THIRD_PARTY.md`): writing helpers for **organic posts
   only**: `/ig-reel`, `/ig-caption`, `/ig-human`, `/ig-carousel`, `/ig-story`, `/ig-profile`, `/ig-plan`, `/ig-viral`,
   `/ig-comment`, `/ig-reply`, `/ig-dm`, `/ig-repurpose`, `/ig-audit`, and `/yt-script`, `/yt-shorts`, `/yt-package`,
@@ -33,6 +35,11 @@ engine, `reels\`). Python: `.venv\Scripts\python.exe -P` from the project folder
   Two engines: Chatterbox (default) or VoiceStudio (`voice.py make <folder> --engine voicestudio`; the VoiceStudio
   app must be installed and open; it is reached only at 127.0.0.1, see `reels\voice_vs.py`). VoiceStudio's default
   model is non-commercial: use a model whose licence allows commercial use.
+- **niche-research** skill ("research <channel or topic>"): what people in the niche are reacting to this month,
+  written to `learn\<channel>\trends.md` (topics, questions, arguments, angles) for the next batch. Uses the
+  third-party `last30days` plugin when installed (`/plugin marketplace add mvanhorn/last30days-skill`,
+  `/plugin install last30days`): always without browser cookies or a logged-in Reddit session; keys are the user's
+  to add. Falls back to vidIQ or web search. Channel topics: `research_topics` in `channels.json`.
 - **AI-generated video** (`aigen\`, open-higgsfield-skills, MIT; install with `setup\setup_aigen.ps1`): organic
   posts only, never campaigns; runs on Google Colab, not this laptop's GPU; every such post carries the AI label;
   no real people, brand or game characters. Rules and how to run: `aigen\README.md`.
@@ -42,7 +49,7 @@ analyze.py · subs.py · gore_check.py · find_moments.py (ranks moments; with a
 brightness, YouTube replay heatmap) · edit_viral.py (beats: cuts, zooms, word captions, end card; no whoosh; top quality, no size limit) ·
 make_photo_frame.py (builds the desk frames in frames\ from the real desk photos) · speech_edit.py + speaker.py + transcribe.py (talking footage: word-timed captions, pause/um trimming,
 full-screen framing on whoever is speaking, GPU transcription) · make_setup_frame.py (old
-drawn frame, not used) · render.py (old TV-frame style) · predict.py (pre-publish score out of 100 with weak seconds and fixes, incl. the story arc: open high, spike in 10 s, keep peaking; the pass-mark gate) · make_covers.py · check_plan.py (rules check incl. the ~125-character feed cut on Instagram captions, writes schedule.csv/.ics) · retention.py (retention curve of one clip from YouTube Studio or a reel's Instagram insights: opening loss, drops named by beat, bleed) · hook_shapes.md (standing list of hook shapes that fit clips) ·
+drawn frame, not used) · render.py (old TV-frame style) · sound_events.py (hears laughter, screams, cheers, gasps; optional, needs mediapipe + models\yamnet.tflite) · judge.py (the nine-part content score the agent gives each shortlisted moment: hook, emotion, surprise, humor, clarity, payoff, talkability, shareability, rewatch; under the channel's `min_judge`, default 60, is dropped) · post_api.py (posts approved clips through the Instagram and YouTube APIs; approve only after the user's yes) · predict.py (pre-publish score out of 100 with weak seconds and fixes, incl. the story arc: open high, spike in 10 s, keep peaking; the pass-mark gate) · make_covers.py · check_plan.py (rules check incl. the ~125-character feed cut on Instagram captions, writes schedule.csv/.ics) · retention.py (retention curve of one clip from YouTube Studio or a reel's Instagram insights: opening loss, drops named by beat, bleed) · hook_shapes.md (standing list of hook shapes that fit clips) ·
 voice.py (+ voice_worker.py in .venv-voice for Chatterbox, voice_vs.py for VoiceStudio) · templates\plan_pdf_template.py
 
 ## Rules that always apply
@@ -51,7 +58,8 @@ voice.py (+ voice_worker.py in .venv-voice for Chatterbox, voice_vs.py for Voice
   scores by hand; the summary reports them. Real edit changes only, never filler effects to move the number.
 - Clip quality comes first: never shrink, shorten or recompress a clip to fit an upload limit. Clips over 10 MB
   (Claude in Chrome's upload limit) are scheduled by the user by hand and listed in the summary.
-- Never read or print `.env` (API keys).
+- Never read or print `.env` (API keys). The scripts read it themselves; the user puts keys there, never the agent,
+  and a key is never pasted into chat. `post_api.py approve` is run only after the user's yes for that exact list.
 - Footage only from the campaign's official folder. Never use other creators' videos in a campaign post.
 - The brief beats every default: tags, disclosure position, hashtag count, music, length, banned words.
 - Captions and hooks state only facts from the brief or the brand's official pages (`brief\facts.md`).

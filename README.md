@@ -31,8 +31,9 @@ organic posts). Each channel in `channels.json` has its own niche, frame, watchl
 |---|---|
 | `find-campaigns` | Reads Content Rewards in Chrome and ranks the top 5 campaigns for a channel by niche fit, views needed to get paid and budget left. Joins only after you pick one and say yes, then pulls the brief and footage. |
 | `campaign-pack` | Brief PDF in `inbox\` -> edited clips, covers, posting-plan PDF, `schedule.ics` phone reminders. |
-| `meta-schedule` | Schedules a plan's posts in Meta Business Suite and YouTube Studio through Claude in Chrome, after one yes for the whole listed schedule. Clips over 10 MB are left for you to schedule by hand. |
+| `meta-schedule` | Schedules a plan's posts after one yes for the whole listed schedule: through the official Instagram and YouTube APIs when they are set up (`post_api.py`, no size limit), otherwise in Meta Business Suite and YouTube Studio through Claude in Chrome (clips over 10 MB are then left for you). |
 | `channel-review` | The learning loop: pulls post results, joins them with how each clip was made, and writes that channel's playbook. Also checks account status and scouts the watchlist. |
+| `niche-research` | What people in the channel's niche are reacting to this month (Reddit, YouTube, TikTok, Instagram), written to `learn\<channel>\trends.md` as topics, questions, arguments and angles for the next batch. Uses the third-party `last30days` plugin when installed, without browser cookies. |
 | `gamer-organic` | Organic (non-ad) posts from your own gameplay recordings in `own\<game>\`. |
 | `ig-*`, `yt-*` | 24 third-party writing helpers for organic posts (captions, carousels, stories, titles, audits). MIT, by Jake Schincariol, copied unchanged; see `setup\THIRD_PARTY.md`. They only draft. |
 
@@ -47,18 +48,32 @@ Commands: `/go`, `/new-campaign`, `/daily-clips`.
    someone who never saw the source, a finished ending and energy. Each pick lists its faults ("opens on 'he'",
    "ends on a question: the answer is cut off"). A source yields only what it honestly holds, and violent
    windows are dropped by default.
-2. **Story arc.** Moments of 10 s or more are checked for shape: open high, spike within 10 s, keep peaking,
+   If `sound_events.py` has run (optional: `pip install mediapipe` and `sound_events.py --get-model`), laughter,
+   screams, cheers and gasps heard in the audio lift a moment, most when they come late.
+2. **Judge** (`judge.py`): the agent looks at each shortlisted moment and gives the nine-part content score:
+   hook, emotion, surprise, humor, clarity, payoff, talkability, shareability, rewatch, each 0-10 with a written
+   reason. Moments under the channel's `min_judge` (default 60) are dropped and the rest are re-ranked (60%
+   signals, 40% judge). It is a guide for sorting, recorded next to each clip's real results.
+3. **Story arc.** Moments of 10 s or more are checked for shape: open high, spike within 10 s, keep peaking,
    no flat stretch over 6 s.
-3. **Edit** (`edit_viral.py`): a beat every 1-2.5 s, hook on screen in frame 1, word captions, optional desk
+4. **Edit** (`edit_viral.py`): a beat every 1-2.5 s, hook on screen in frame 1, word captions, optional desk
    frame with an OLED look, speaker framing for talking clips (`speech_edit.py`, `speaker.py`). Top quality,
    no size limit, no transition sounds.
-4. **Score** (`predict.py`): a rule-based pre-publish score out of 100 (opening, pacing, hold, payoff, craft)
+5. **Score** (`predict.py`): a rule-based pre-publish score out of 100 (opening, pacing, hold, payoff, craft)
    with the weak seconds and the fix for each. No clip ships below the channel's `min_score` (default 80): the
    agent fixes the edit and re-renders, up to three rounds, then replaces or drops the clip. It is a check on
    the editing, not a forecast of views.
-5. **Plan and check** (`check_plan.py`): the brief's rules (tags, disclosure, hashtags, banned words), the
+6. **Plan and check** (`check_plan.py`): the brief's rules (tags, disclosure, hashtags, banned words), the
    roughly 125 characters of caption the Instagram feed shows, AI labels, then `schedule.csv` and
    `schedule.ics`.
+
+### Posting through the APIs (`post_api.py`)
+
+Optional. With your own Meta app token and Google OAuth client in `.env` (steps in `setup\API_POSTING.md`),
+approved posts go out through the official APIs: YouTube uploads are scheduled by YouTube itself; Instagram
+reels are published at their time by a timer (`setup\register_poster.ps1`). It refuses anything not approved,
+changed since approval, unscored or under the pass mark, and logs every post's link in `scheduled.json`.
+`post_api.py check` shows whether each channel is ready and how long the Instagram token has left.
 
 ### The learning loop
 
@@ -98,10 +113,10 @@ nothing public happens without your yes.
 
 | Area | Scripts |
 |---|---|
-| Analysis | `analyze.py`, `transcribe.py`, `subs.py`, `gore_check.py`, `find_moments.py`, `twitch_moments.py`, `chat_peaks.py`, `chat_replay.py`, `audio_peaks.py`, `range_sheet.py`, `window_sheets.py` |
+| Analysis | `analyze.py`, `transcribe.py`, `sound_events.py`, `judge.py`, `subs.py`, `gore_check.py`, `find_moments.py`, `twitch_moments.py`, `chat_peaks.py`, `chat_replay.py`, `audio_peaks.py`, `range_sheet.py`, `window_sheets.py` |
 | Footage | `fetch_windows.py`, `hls_window.py`, `av_offset.py`, `audio_offset.py`, `lipsync_check.py` |
 | Editing | `edit_viral.py`, `speech_edit.py`, `speaker.py`, `encode.py`, `make_photo_frame.py`, `make_covers.py`, `render.py` (older TV-frame style) |
-| Quality and plan | `predict.py`, `check_plan.py`, `templates\plan_pdf_template.py`, `local_clip_server.py` |
+| Quality and plan | `predict.py`, `check_plan.py`, `post_api.py`, `templates\plan_pdf_template.py`, `local_clip_server.py` |
 | Campaigns | `rank_campaigns.py`, `campaign_status.py`, `campaign.py` |
 | Learning | `learn.py`, `scout.py`, `retention.py`, `hook_shapes.md` |
 | Voice | `voice.py`, `voice_worker.py`, `voice_vs.py` |
@@ -119,8 +134,10 @@ and all media. They hold keys, your accounts, your voice, your footage and your 
 - `ig-*` and `yt-*` skills: Jake Schincariol, MIT (`setup\THIRD_PARTY.md`).
 - `vendor\open-higgsfield-skills`: Kyle Durepos, MIT; the models it drives have their own licences.
 - VoiceStudio (AGPL-3.0) is called as a separate program; none of its code is here.
+- `last30days` (Matt Van Horn, MIT) is a plugin you install yourself; the `niche-research` skill calls it.
 - Some ideas (transcript-first clip selection, the standalone test) follow OpenMontage's published pipeline
-  descriptions; no code was taken from it.
+  descriptions; no code was taken from it. The nine parts of the judge score and the laughter / scream
+  detection follow ideas in theoperatorlogs/operator-clipper (GPL-3.0); no code was taken from it either.
 - The desk-frame rooms are free-licence Unsplash photos.
 
 ## Setup (new user)

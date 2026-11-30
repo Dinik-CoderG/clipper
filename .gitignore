@@ -66,3 +66,6 @@ reels/frames/experimental/
 
 # ---- AI video pack: skills are copied here by setup\setup_aigen.ps1
 aigen/.claude/
+
+# ---- downloaded models (sound_events.py --get-model)
+models/
