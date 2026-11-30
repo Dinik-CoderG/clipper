@@ -20,6 +20,7 @@ that is missing, a clip not scored or under the channel's pass mark, or a post a
 Keys (environment variables, or lines in C:\Clipper\.env which this script reads itself; they are never printed).
 <CH> = the channel id from channels.json in capitals with _ for other characters (my.channel -> MY_CHANNEL):
   IG_TOKEN__<CH>            Instagram: access token from your own Meta app (Facebook login, with a linked Page)
+  IG_USER_ID__<CH>          optional: the account's Instagram ID (not a secret), to skip looking it up through the Page
   YT_CLIENT_ID, YT_CLIENT_SECRET   YouTube: your own Google Cloud OAuth client (Desktop app)
   YT_REFRESH_TOKEN__<CH>    written by `yt-auth`
 Setup steps: setup\API_POSTING.md.
@@ -186,14 +187,30 @@ def ig_account(channel: str, chan: dict) -> tuple[str, str]:
     if not tok:
         raise ApiError(f"no IG_TOKEN__{ch_key(channel)} set (setup\\API_POSTING.md)")
     want = (chan.get("instagram") or "").lower()
+    fixed = secret("IG_USER_ID", channel)
+    if fixed:                       # the account's Instagram ID given directly (Business Suite shows it): no Page lookup
+        j, _ = http("GET", f"{GRAPH}/{VER}/{fixed}", params={"fields": "username", "access_token": tok})
+        if (j.get("username") or "").lower() != want:
+            raise ApiError(f"IG_USER_ID__{ch_key(channel)} is @{j.get('username')}, not @{want}")
+        return tok, fixed
     j, _ = http("GET", f"{GRAPH}/{VER}/me/accounts", params={"fields": "name,instagram_business_account{id,username}", "access_token": tok})
-    found = [(a["instagram_business_account"]["id"], a["instagram_business_account"].get("username", "")) for a in j.get("data", [])
+    pages = j.get("data", [])
+    found = [(a["instagram_business_account"]["id"], a["instagram_business_account"].get("username", "")) for a in pages
              if a.get("instagram_business_account")]
     for uid, name in found:
         if name.lower() == want:
             return tok, uid
-    raise ApiError(f"this token doesn't reach @{want}: it sees " + (", ".join("@" + n for _, n in found) or "no Instagram account")
-                   + ". The account must be professional, linked to a Facebook Page, and picked when the token was made")
+    if not pages:
+        why = ("it sees no Facebook Page at all. Either the Page wasn't ticked in the Facebook window when the token was made, or "
+               "the Page belongs to a business portfolio and the token lacks the business_management permission. Make a new "
+               "token with business_management added and tick the Page and the Instagram account; or add the line "
+               f"IG_USER_ID__{ch_key(channel)}=<the account's ID shown in Business Suite > Settings > Instagram accounts> to .env")
+    elif not found:
+        why = ("it sees the Page(s) " + ", ".join(p.get("name", "?") for p in pages) + " but no Instagram account on them: link "
+               "the Instagram account to the Page, and tick the Instagram account when making the token")
+    else:
+        why = "it sees " + ", ".join("@" + n for _, n in found)
+    raise ApiError(f"this token doesn't reach @{want}: {why}")
 
 
 def ig_post(it: dict) -> dict:

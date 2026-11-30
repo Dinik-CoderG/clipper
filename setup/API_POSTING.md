@@ -25,6 +25,11 @@ You need: the account set to **professional** (Creator or Business), and **linke
 6. `reels\post_api.py check my.channel` should print OK, the posts used in the last 24 hours, and how many
    days the token has left. It warns when fewer than 7 days are left: repeat steps 3-5 then.
 
+If `check` says the token sees no Facebook Page, and your Page belongs to a business portfolio, add the
+`business_management` permission to the app and to the token and generate it again (Pages owned by a portfolio
+are hidden from a token without it), ticking the Page and the Instagram account in the Facebook window. Or add
+`IG_USER_ID__MY_CHANNEL=<the Instagram account ID from Business Suite > Settings > Instagram accounts>` to `.env`.
+
 If `check` says the token doesn't reach your account, the token was made without picking the Page and the
 Instagram account, or the account isn't linked to the Page. A token from "Instagram login" (no Page) is a
 different kind and is not supported by this script, because uploading a video file straight from the PC needs
