@@ -93,7 +93,7 @@ getting hurt, first reactions to a new official trailer (Nintendo only, see `own
 - Drop the files in `own\<game>\`.
 
 ## Steps
-0. **Hook bank and content map.** Read `learn\<channel>\hook_bank.md` and `content_map.md` (made by the
+0. **Hook bank and content map.** Read `reels\hook_shapes.md`, `learn\<channel>\hook_bank.md` and `content_map.md` (made by the
    channel-review skill's watchlist scout). Pick subjects from "Worked for them, not made by us yet" that our
    footage rules allow, and write each hook in a shape that is winning there now, in our own words. Follow
    every line under "Lessons so far" in the playbook, and make the remakes it lists under "Hits to remake".
@@ -126,7 +126,10 @@ getting hurt, first reactions to a new official trailer (Nintendo only, see `own
 6. **Voice (optional).** Only if the user wants it for this series: 1 short line in the user's voice per clip via
    `reels\voice.py` (see CLAUDE.md), and `"ai_voice": true` on cloned-voice posts so the AI label reminder fires.
    The reference format works without voice.
-7. **Captions.** One line, max 8 words, written like a gamer talking: a choice question or a deadpan line
+7. **Captions.** (For organic posts the ig-\* and yt-\* writing skills may help: `/ig-caption` to see what the
+   feed shows before "... more", `/ig-human` to strip machine-sounding wording, `/ig-carousel`, `/ig-story`,
+   `/yt-package` for Shorts titles. They draft only; this skill's rules and CLAUDE.md win where they differ.)
+   One line, max 8 words, written like a gamer talking: a choice question or a deadpan line
    ("Would you take the burger?", "He was NOT ready for this"). No clickbait or false claims. 0-3 hashtags
    (game name + #gaming). Add the policy's `caption_notice` if any. Pinned comment: a question that invites
    answers ("What should I give him next? 👇").

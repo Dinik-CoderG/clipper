@@ -18,6 +18,13 @@ engine, `reels\`). Python: `.venv\Scripts\python.exe -P` from the project folder
   clips, covers, posting-plan PDF, phone reminders (`schedule.ics`), then (one yes) scheduling via meta-schedule.
 - **meta-schedule** skill: schedules a plan's posts in Meta Business Suite (and YouTube Studio) through Claude in
   Chrome. Needs Claude Code started with `claude --chrome`; one explicit yes for the whole listed schedule.
+- **ig-\* and yt-\* skills** (third-party, MIT, see `setup\THIRD_PARTY.md`): writing helpers for **organic posts
+  only**: `/ig-reel`, `/ig-caption`, `/ig-human`, `/ig-carousel`, `/ig-story`, `/ig-profile`, `/ig-plan`, `/ig-viral`,
+  `/ig-comment`, `/ig-reply`, `/ig-dm`, `/ig-repurpose`, `/ig-audit`, and `/yt-script`, `/yt-shorts`, `/yt-package`,
+  `/yt-seo`, `/yt-retention`, `/yt-edit`, `/yt-chapters`, `/yt-plan`, `/yt-viral`, `/yt-comment`, `/yt-audit`. They
+  only write drafts: nothing they produce is posted, sent or scheduled without the user's yes, and comments,
+  replies and DMs are always sent by the user by hand. Campaign posts keep following the brief and campaign-pack;
+  every rule below beats anything these skills suggest.
 - `/daily-clips`: the daily trending job (never post its output unless a campaign covers that source).
 - **gamer-organic** skill (`/gamer-organic`): the user's own gameplay in `own\<game>\` → organic (non-ad) posts,
   mainly the POV NPC-reaction series, planned around the campaign posts.
@@ -29,7 +36,7 @@ analyze.py · subs.py · gore_check.py · find_moments.py (ranks moments; with a
 brightness, YouTube replay heatmap) · edit_viral.py (beats: cuts, zooms, word captions, end card; no whoosh; top quality, no size limit) ·
 make_photo_frame.py (builds the desk frames in frames\ from the real desk photos) · speech_edit.py + speaker.py + transcribe.py (talking footage: word-timed captions, pause/um trimming,
 full-screen framing on whoever is speaking, GPU transcription) · make_setup_frame.py (old
-drawn frame, not used) · render.py (old TV-frame style) · predict.py (pre-publish score out of 100 with weak seconds and fixes; the pass-mark gate) · make_covers.py · check_plan.py (rules check, writes schedule.csv/.ics) ·
+drawn frame, not used) · render.py (old TV-frame style) · predict.py (pre-publish score out of 100 with weak seconds and fixes; the pass-mark gate) · make_covers.py · check_plan.py (rules check incl. the ~125-character feed cut on Instagram captions, writes schedule.csv/.ics) · retention.py (YouTube retention curve of one clip: opening loss, drops named by beat, bleed) · hook_shapes.md (standing list of hook shapes that fit clips) ·
 voice.py (+ voice_worker.py in .venv-voice) · templates\plan_pdf_template.py
 
 ## Rules that always apply

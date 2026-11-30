@@ -73,6 +73,10 @@ def hook_pattern(text: str) -> str:
         return "years later / still"
     if "?" in t:
         return "question"
+    if re.search(r"[$\u20b9\u00a3\u20ac]\s?\d|\b\d[\d,.]*\s?(%|k\b|m\b|x\b)", t):
+        return "number"
+    if re.search(r"^(this is the new|the new|new)\b", t):
+        return "reveal"
     if re.search(r"\b(forgot|can't believe|didn't expect|wait for it|watch till)\b", t):
         return "disbelief / wait for it"
     if re.search(r"\b(best|smoothest|most|peak|greatest|craziest)\b", t):

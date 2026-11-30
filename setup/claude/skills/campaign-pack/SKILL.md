@@ -44,7 +44,8 @@ run the **channel-review** skill first. Then build this batch from it: about 70%
 about 30% are the tests listed in the Editor's notes (one change each), and nothing under "Stop or change" is
 repeated unchanged. Give every clip in `edit.json` `"tags": {"format", "game", "footage", "angle", "test"}` (`angle` = what the clip is about in two or three words, from the playbook's list, e.g. "thing or place found", "streamer reaction", "challenge", so angles can be compared on real results; in a batch, don't make more than a third of the clips the same person with the same angle). With no
 playbook (new channel), work from the brief, the niche outliers and the default rules.
-Also read `learn\<channel>\hook_bank.md` (hook shapes winning in the niche right now: use the shape, our own
+Also read `reels\hook_shapes.md` (the standing list of hook shapes that fit clips) and
+`learn\<channel>\hook_bank.md` (hook shapes winning in the niche right now: use the shape, our own
 words, and only what the brief's facts support) and follow every line under "Lessons so far" in the playbook.
 If the playbook lists "Hits to remake" from this campaign, include those remakes within the campaign's limits.
 
@@ -103,7 +104,10 @@ campaign topic (last 14 days, min 10K views). Otherwise web search the campaign 
 Clips are **edited**, not trimmed: `reels\edit_viral.py` (format in its docstring) builds each clip from `edit.json`.
 1. Write `edit.json`, one entry per clip (6-10 clips). Each clip is a **story in beats**:
    - Beat 1 (0-2 s) is the strongest picture, with the hook on screen from frame 1 (max 8 words, `*one word*`
-     highlighted, true to `brief\facts.md`, no violent wording).
+     highlighted, true to `brief\facts.md`, no violent wording). When the clip has speech, the on-screen hook uses
+     different words from the spoken first line and is the shorter of the two (aim for 6 words or fewer).
+   - The last beat points back at the first: a word from the hook, or the opening picture again, so a replay
+     reads as a continuation.
    - A new beat every 1-2.5 s: hard cut, `zoom` punch-in or slow push on every beat, `flash` on the big cuts.
      No whoosh or transition sounds on cuts: the user doesn't want them on any clip (21 Nov 2026); `sfx` stays
      `"none"` unless the user asks for a sound.

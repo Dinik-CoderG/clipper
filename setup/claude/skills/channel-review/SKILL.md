@@ -91,6 +91,12 @@ The playbook lists them under "Hits to remake" and "Flops that still need their 
   beat, and a different cover. Tag them `"test": "remake of <id>: <hook shape>"`. For a campaign clip the remakes
   count against the campaign's repost and submission limits and must each be a visibly different edit; never
   post the same cut twice. If the limits don't allow it, remake only for organic posts.
+- **YouTube hits and flops (at most 5 per review): where exactly did viewers leave?** Open the Short's
+  Analytics → Engagement → audience retention, read 8 or more points off the chart by hovering (seconds and
+  percent still watching), and run `reels\retention.py <campaign> <clip id> --points "0:100,1:74,..." --channel
+  <channel>`. It names the beat on screen at each drop; use that in the lesson and change that beat in the
+  remake. Don't download the export without the user's yes. Instagram has no such curve: use the playbook's
+  "Where viewers stay and leave".
 - Rebuild (`learn.py build`) so the lessons print in the playbook. The next batch must follow every lesson.
 
 ## 5. Tell the user (short)
