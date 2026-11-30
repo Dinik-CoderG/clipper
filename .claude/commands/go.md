@@ -18,7 +18,7 @@ Do these stages in order, without stopping between them except at the points mar
 4. If the arguments include "organic": **gamer-organic** skill for the same days, fitted around the campaign posts.
 5. **meta-schedule** skill.
    ASK: one yes for the full list of posts before anything is scheduled.
-6. Finish with a short summary: campaign, number of clips, each clip's score against the pass mark (and any clip
+6. Finish with a short summary: campaign, number of clips, each clip's judge total and its score against the pass mark (and any clip
    that was fixed, replaced or dropped to reach it), first post time, what was scheduled, and what the user
    still does by hand (**schedule these clips yourself: every clip over 10 MB, listed with date, time, file and
    caption**; submit links from the phone when the reminders fire; add trending audio in the Instagram

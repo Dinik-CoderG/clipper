@@ -11,6 +11,22 @@ in `campaigns\<slug>\scheduled.json`, and a screenshot of each scheduled post in
 
 Follow CLAUDE.md. This skill puts posts on the user's public account, so the approval rule below is not optional.
 
+## API route (use it when it is ready; it has no 10 MB limit and needs no browser)
+Run `reels\post_api.py check <channel>`. For each platform it prints OK, do this instead of the browser steps:
+1. Sections 0.2 and 0.5 below still apply (check_plan passes; skip what's already in `scheduled.json`). Every
+   clip is postable whatever its size, so no row is "you: over 10 MB".
+2. Section 1 still applies: one table, one explicit yes. Say in it that Instagram posts go out through the API at
+   their time (the PC must be on with the timer from `setup\register_poster.ps1`, or the post is reported as
+   missed, never posted late), and that YouTube posts are uploaded now and published by YouTube at their time.
+3. Only after the yes: `reels\post_api.py approve <slug>`, then `reels\post_api.py run`. Never run `approve`
+   without the user's yes for exactly that list; if anything changes afterwards the script blocks the post until
+   a new yes and a new `approve`.
+4. `reels\post_api.py status` shows what is posted, scheduled, waiting, missed or blocked and why. Report that.
+5. Tell the user what the API can't do for these posts, if the plan asked for it: a custom cover file on a reel,
+   Instagram's own music, a pinned comment. They do those in the app.
+If `check` says NOT READY for a platform, use the browser steps below for that platform and tell the user what
+`check` said (setup: `setup\API_POSTING.md`). Never ask for, read or print a token.
+
 ## 0. Before anything
 1. Chrome tools must be present (session started with `claude --chrome`, or `/chrome` → Enabled). If they aren't,
    tell the user to restart with `claude --chrome` and stop.

@@ -31,6 +31,10 @@ Story arc (moments of 10 s or more, talking or not): a feed clip can't build slo
 flat stretch longer than 6 s. A moment with that shape gains up to 8%; a slow start or a long flat middle loses
 up to 8%, and the reason is listed.
 
+Reactions: if sound_events.py has written analysis/<source>/events.json (laughter, screams, cheers, gasps heard
+in the audio), a moment with a clear reaction gains up to 10%, most when the reaction comes in the last 40% (the
+payoff landed), and the reaction and its second are listed.
+
 What worked before: if the campaign's channel (rules.json) has learn/<channel>/priors.json (written by
 learn.py build from real results), words that keep showing up in that channel's winners lift a moment by up
 to 12%, and words that only show up in posts that stayed flat lower it. A nudge, never a filter.
@@ -87,6 +91,7 @@ CONTEXT_OPEN = {"he", "she", "it", "they", "that", "those", "these", "him", "her
                 "because", "then", "also", "which", "or", "anyway", "yeah", "yes", "no", "right", "exactly", "though"}
 FILLER_OPEN = {"um", "uh", "like", "well", "okay", "ok", "alright", "so", "and", "i", "mean", "you", "know"}
 DANGLING_END = {"and", "but", "so", "because", "the", "a", "to", "of", "or", "with", "that", "is", "was", "like"}
+REACTIONS = ("laughter", "scream", "cheer", "gasp")
 PRIOR_MAX = 0.12        # how far past results may move a moment's score, either way
 DARK_LUMA = 60          # mean brightness (0-255) below this reads as a black screen on a phone
 FLAT_CONTRAST = 28      # luma std below this = washed-out / foggy / empty picture
@@ -295,6 +300,41 @@ def prior_mult(priors: dict, text: str) -> tuple[float, list[str]]:
     return m, up[:4]
 
 
+def reaction_curve(analysis: Path, name: str, n: int) -> tuple[np.ndarray, np.ndarray] | None:
+    """Per analysis frame: the strongest reaction heard (0..1) and which kind (index into REACTIONS)."""
+    p = analysis / name / "events.json"
+    if not p.exists():
+        return None
+    try:
+        ev = json.loads(p.read_text(encoding="utf-8"))
+    except Exception:  # noqa: BLE001
+        return None
+    hop = float(ev.get("hop", 0.975))
+    val, kind = np.zeros(n), np.zeros(n, dtype=int)
+    for r in ev.get("rows", []):
+        a, b = max(0, int((r["t"] - hop / 2) * FPS)), min(n, int((r["t"] + hop / 2) * FPS) + 1)
+        best = max(range(len(REACTIONS)), key=lambda k: r.get(REACTIONS[k], 0.0))
+        v = float(r.get(REACTIONS[best], 0.0))
+        if b > a and v > val[a:b].max(initial=0.0):
+            val[a:b], kind[a:b] = v, best
+    return val, kind
+
+
+def reaction_bonus(react, s: int, e: int) -> tuple[float, float, str]:
+    """(multiplier, strength, note) for the window s..e."""
+    if react is None or e <= s:
+        return 1.0, 0.0, ""
+    val, kind = react
+    w = val[s:e]
+    i = int(np.argmax(w))
+    peak = float(w[i])
+    if peak < 0.35:
+        return 1.0, peak, ""
+    late = i >= 0.6 * len(w)
+    mult = 1 + min(0.10, 0.06 * peak + (0.04 if late else 0.0))
+    return mult, peak, f"{REACTIONS[int(kind[s + i])]} at {(s + i) / FPS:.1f} s" + (" (late: the payoff lands)" if late else "")
+
+
 def arc_score(curve: np.ndarray) -> tuple[float, list[str]]:
     """Shape of a window's energy (values are 0..1 percentiles of the source, FPS per second)."""
     if len(curve) < 10 * FPS:
@@ -349,12 +389,14 @@ def score_source(name: str, src: Path, analysis: Path, args, heatmap_spec: str |
     tags = sorted(TAG_WORDS & set(re.split(r"[_\-\s.]+", name.lower())))
     dead_thr = np.percentile(intensity, 25)
     priors = priors or {}
+    react = reaction_curve(analysis, name, n)
+    meta["reactions"] = react is not None
     sents = transcript_sentences(analysis, name)
     wpm = sum(x["n"] for x in sents) / max(meta["duration"] / 60, 0.1)
     talk = args.talk if args.talk is not None else (wpm >= TALK_WPM and sum(x["n"] for x in sents) >= 100)
     meta["talk"] = bool(talk and sents)
     if meta["talk"]:
-        return talk_candidates(name, sents, n, intensity, loud, vf, violent, replay, tags, priors, args), meta
+        return talk_candidates(name, sents, n, intensity, loud, vf, violent, replay, tags, priors, args, react), meta
 
     lengths = range(int(args.min), int(args.max) + 1)
     hook_n = int(HOOK_S * FPS)
@@ -395,6 +437,11 @@ def score_source(name: str, src: Path, analysis: Path, args, heatmap_spec: str |
             if L >= 10:
                 parts["arc"], arc_notes = arc_score(intensity[s:e])
                 score *= 0.92 + 0.16 * parts["arc"]
+            rm, rpeak, rnote = reaction_bonus(react, s, e)
+            score *= rm
+            if rnote:
+                parts["reaction"] = rpeak
+                arc_notes = arc_notes + [rnote]
             if violent[s:e].any() and not args.keep_violence:
                 break
             if best is None or score > best["score"]:
@@ -427,7 +474,7 @@ def score_source(name: str, src: Path, analysis: Path, args, heatmap_spec: str |
     return cands, meta
 
 
-def talk_candidates(name, sents, n, intensity, loud, vf, violent, replay, tags, priors, args) -> list[dict]:
+def talk_candidates(name, sents, n, intensity, loud, vf, violent, replay, tags, priors, args, react=None) -> list[dict]:
     """Transcript-first: every run of whole sentences that fits the length range is a candidate."""
     pace = np.zeros(n)                                   # words per second around each analysis frame
     for x in sents:
@@ -482,6 +529,11 @@ def talk_candidates(name, sents, n, intensity, loud, vf, violent, replay, tags, 
             if L >= 10:
                 parts["arc"], arc_notes = arc_score(0.5 * intensity[s:e] + 0.5 * energy_curve[s:e])
                 score *= 0.92 + 0.16 * parts["arc"]
+            rm, rpeak, rnote = reaction_bonus(react, s, e)
+            score *= rm
+            if rnote:
+                parts["reaction"] = rpeak
+                arc_notes = arc_notes + [rnote]
             text = " ".join(x["text"] for x in sents[i:j + 1])
             pm, why = prior_mult(priors, text + " " + name.replace("_", " ").replace("-", " "))
             score *= pm * (1.05 if tags else 1.0)
@@ -702,7 +754,8 @@ def main() -> None:
         metas[name] = meta
         all_cands += cands
         print(f"   {meta['duration']:.0f}s, {meta['w']}x{meta['h']}, {len(cands)} candidate windows"
-              f"{' (transcript-first)' if meta.get('talk') else ''}", flush=True)
+              f"{' (transcript-first)' if meta.get('talk') else ''}"
+              f"{' + reactions heard' if meta.get('reactions') else ''}", flush=True)
 
     moments = pick(all_cands, args.top, args.per_source, metas, args.floor)
     for m in moments:

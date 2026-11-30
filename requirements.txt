@@ -11,3 +11,4 @@ chat-downloader>=0.2.8
 # GPU transcription on NVIDIA cards (CUDA 12 runtime libs; CPU fallback works without them)
 nvidia-cublas-cu12>=12.9; sys_platform == "win32"
 nvidia-cudnn-cu12>=9,<10; sys_platform == "win32"
+# optional: reels\sound_events.py (laughter / scream / cheer detection). pip install mediapipe

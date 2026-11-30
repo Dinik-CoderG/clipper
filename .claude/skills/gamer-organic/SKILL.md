@@ -108,6 +108,8 @@ getting hurt, first reactions to a new official trailer (Nintendo only, see `own
    --per-source 8` (violent windows are dropped by default). For commentary or stream footage run
    `reels\transcribe.py <folder>` first: find_moments then ranks from the words (whole sentences, opening line,
    makes sense alone, finished ending) and uses the channel's `priors.json`. Tag every clip with its `angle`.
+   Then judge the shortlist exactly as campaign-pack step 4 says (`reels\sound_events.py` when available,
+   `reels\judge.py sheet` → fill `judge.json` → `judge.py apply`), and keep the `judge` tags on the clips.
 3. **Pick by eye.** For each candidate, make a 1 fps sheet of the window
    (`ffmpeg -ss <start> -t <len> -i <src> -vf fps=1,scale=320:-1,tile=6x3 sheet.jpg`) and keep only clips where:
    a face is clear in the first second, the reaction is complete, and nothing from the violence list appears.
