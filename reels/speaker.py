@@ -57,7 +57,7 @@ def _faces(gray):
             _cascade.detectMultiScale(cv2.equalizeHist(gray), 1.06, 4, minSize=(m, m))]
 
 
-def speaker_crop(src, start, end, hint=None, lock=False, prev=None):
+def speaker_crop(src, start, end, hint=None, lock=False, prev=None, bounds=None):
     sw, sh = _probe(src)
     dw = min(DET_W, sw) // 2 * 2
     dh = int(sh * dw / sw) // 2 * 2
@@ -95,7 +95,9 @@ def speaker_crop(src, start, end, hint=None, lock=False, prev=None):
         nearest = min(people, key=lambda p: (p["cx"] - hx) ** 2 + (p["cy"] - hy) ** 2)
         ranked = sorted(people, key=lambda p: -p["talk"])
         if lock and hint:
-            who, picked = nearest, "hint"
+            # the biggest face around the hint: wall art and a second, smaller detection of the same head lose
+            near = [p for p in people if abs(p["cx"] - hx) < 0.12 * dw and abs(p["cy"] - hy) < 0.25 * dh]
+            who, picked = (max(near, key=lambda p: p["w"] * p["h"]) if near else nearest), "hint"
         elif len(ranked) == 1:
             who, picked = ranked[0], "talking" if ranked[0]["talk"] > 0 else "largest"
         elif ranked[0]["talk"] > 0.35 and ranked[0]["talk"] > 1.3 * ranked[1]["talk"]:
@@ -131,9 +133,15 @@ def speaker_crop(src, start, end, hint=None, lock=False, prev=None):
             if b - a > 0.3 * dh:
                 yt, yb = a, b + 1
     xl, xr = 0, dw
+    if bounds:      # the speaker's tile in a grid recording, [left, right] as 0-1 of the width: never crop past it
+        xl, xr = max(0.0, bounds[0]) * dw, min(1.0, bounds[1]) * dw
     if who is not None:
         for p in people:
-            if p is who:
+            if p is who or bounds:     # with a tile given, the tile is the limit, not the other faces
+                continue
+            # a "face" right beside or much smaller than the speaker's is the same head found twice or a picture
+            # on the wall, not a neighbour: it must not squeeze the crop
+            if abs(p["cx"] - who["cx"]) < 0.9 * who["w"] or p["h"] < 0.55 * who["h"]:
                 continue
             mid = (p["cx"] + who["cx"]) / 2
             if p["cx"] < who["cx"]:

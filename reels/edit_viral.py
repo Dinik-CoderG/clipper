@@ -239,7 +239,7 @@ CAP_BAND = (0, 1230, W, 1570)   # every caption card is cut to this same band (t
 # the top, the caption and audio block along the bottom, and the like / comment / share column on the right of the
 # lower half. Captions must stay clear of it. Figures follow the safe zones measured in kajisho5/ffmpeg-skill (MIT).
 SAFE_TOP, SAFE_BOTTOM, SAFE_RIGHT, SAFE_LEFT = int(H * 0.15), int(H * 0.78), int(W * 0.83), int(W * 0.06)
-CAP_MAX_W = 2 * (SAFE_RIGHT - W // 2)      # centred captions that stay left of the button column: 712 px
+CAP_MAX_W = 2 * (SAFE_RIGHT - W // 2) - 16  # centred captions left of the button column: 712 px less the outline
 CAP_Y = 1290
 
 
@@ -452,7 +452,8 @@ def render_beat(tmp, idx, beat, default_layout, srcdir):
         from speaker import speaker_crop
         hint = beat.get("focus") or beat.get("_hint")
         sc = speaker_crop(src, float(beat["start"]), float(beat["end"]), hint=hint,
-                          lock=beat.get("speaker") == "focus", prev=beat.get("_prev"))
+                          lock=beat.get("speaker") == "focus", prev=beat.get("_prev"),
+                          bounds=beat.get("bounds"))
         if sc.get("face_h", 0) > 0.40:     # the face already fills the frame: a gentle push only, no punch-in
             z0, z1 = 1.0, 1.02
         rx, ry, rw, rh = sc["rect"]
