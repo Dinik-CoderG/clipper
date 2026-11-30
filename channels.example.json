@@ -37,7 +37,11 @@
       "example_gaming_page",
       "another_niche_page"
     ],
-    "min_score": 80
+    "min_score": 80,
+    "research_topics": [
+      "<game or show> clips",
+      "<the format you post> reels"
+    ]
   },
   {
     "id": "example.shorts",
@@ -72,6 +76,10 @@
       "example_gaming_page",
       "another_niche_page"
     ],
-    "min_score": 80
+    "min_score": 80,
+    "research_topics": [
+      "<game or show> clips",
+      "<the format you post> reels"
+    ]
   }
 ]

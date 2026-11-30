@@ -98,6 +98,8 @@ getting hurt, first reactions to a new official trailer (Nintendo only, see `own
    footage rules allow, and write each hook in a shape that is winning there now, in our own words. Follow
    every line under "Lessons so far" in the playbook, and make the remakes it lists under "Hits to remake".
    Tag each clip with `game`, `topic`, `format` so the map can tell what we've made.
+   Also run the **niche-research** skill if `learn\<channel>\trends.md` is missing or older than 7 days, and
+   build at least a third of the batch on what people are reacting to this month (tag those `"trend": "..."`).
 0. **Playbook.** Read `learn\<channel>\playbook.md` (run the **channel-review** skill if it's missing with 5+
    posts, or older than 7 days). About 70% of the posts follow "Do more", about 30% are its planned tests; give
    every clip `"tags": {"format", "game", "footage", "test"}`.

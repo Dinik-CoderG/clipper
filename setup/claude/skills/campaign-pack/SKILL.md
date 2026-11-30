@@ -68,9 +68,11 @@ If the playbook lists "Hits to remake" from this campaign, include those remakes
 - Non-mp4 → `ffmpeg -i in.mov -c copy out.mp4`.
 
 ## 3. What's working
-If vidIQ tools are available: check credits, then at most 2 `vidiq_instagram_tiktok_outlier_search` calls for the
-campaign topic (last 14 days, min 10K views). Otherwise web search the campaign hashtag. Write
-`research\outliers.md`: winning formats, proof (views, × usual, link), and whether the allowed footage can do it.
+Run the **niche-research** skill for this channel with the campaign's subject added as a topic (it uses the
+`last30days` plugin when installed, otherwise vidIQ or a web search, and skips topics researched in the last 7
+days). Read `learn\<channel>\trends.md` and write `research\outliers.md` for this campaign: what people are
+reacting to this month, winning formats with proof (numbers as shown, link), and whether the allowed footage can
+do it. Tag clips made for a trend with `"trend": "<short name>"`.
 
 ## 4. Best moments, no violence
 1. `reels\analyze.py <slug>`, then `reels\gore_check.py <slug> <source>` for each source.

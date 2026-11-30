@@ -67,6 +67,11 @@ Result: `hook_bank.md` (which hook shapes are winning there right now, with exam
 worked for them that we haven't made). We take the **shape** of a hook and the kind of opening shot, in our
 own words. Never copy a line, a caption, an edit or footage from a watched account.
 
+## 2c. Niche research (once a week)
+Run the **niche-research** skill for the channel if `learn\<channel>\trends.md` is missing or older than 7
+days. In the Editor's notes, compare it with the playbook: which trends we made clips for (the `trend` tag) and
+how they did, and which we missed.
+
 ## 3. Build the playbook
 `reels\learn.py build <channel>` → `learn\<channel>\playbook.md` and `playbook.json`. It matches each post to its
 clip recipe (`edit.json`, `plan\posts.json`, `scheduled.json`) and compares groups: hook pattern and length, clip

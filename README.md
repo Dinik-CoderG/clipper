@@ -33,6 +33,7 @@ organic posts). Each channel in `channels.json` has its own niche, frame, watchl
 | `campaign-pack` | Brief PDF in `inbox\` -> edited clips, covers, posting-plan PDF, `schedule.ics` phone reminders. |
 | `meta-schedule` | Schedules a plan's posts after one yes for the whole listed schedule: through the official Instagram and YouTube APIs when they are set up (`post_api.py`, no size limit), otherwise in Meta Business Suite and YouTube Studio through Claude in Chrome (clips over 10 MB are then left for you). |
 | `channel-review` | The learning loop: pulls post results, joins them with how each clip was made, and writes that channel's playbook. Also checks account status and scouts the watchlist. |
+| `niche-research` | What people in the channel's niche are reacting to this month (Reddit, YouTube, TikTok, Instagram), written to `learn\<channel>\trends.md` as topics, questions, arguments and angles for the next batch. Uses the third-party `last30days` plugin when installed, without browser cookies. |
 | `gamer-organic` | Organic (non-ad) posts from your own gameplay recordings in `own\<game>\`. |
 | `ig-*`, `yt-*` | 24 third-party writing helpers for organic posts (captions, carousels, stories, titles, audits). MIT, by Jake Schincariol, copied unchanged; see `setup\THIRD_PARTY.md`. They only draft. |
 
@@ -133,6 +134,7 @@ and all media. They hold keys, your accounts, your voice, your footage and your 
 - `ig-*` and `yt-*` skills: Jake Schincariol, MIT (`setup\THIRD_PARTY.md`).
 - `vendor\open-higgsfield-skills`: Kyle Durepos, MIT; the models it drives have their own licences.
 - VoiceStudio (AGPL-3.0) is called as a separate program; none of its code is here.
+- `last30days` (Matt Van Horn, MIT) is a plugin you install yourself; the `niche-research` skill calls it.
 - Some ideas (transcript-first clip selection, the standalone test) follow OpenMontage's published pipeline
   descriptions; no code was taken from it. The nine parts of the judge score and the laughter / scream
   detection follow ideas in theoperatorlogs/operator-clipper (GPL-3.0); no code was taken from it either.

@@ -35,6 +35,11 @@ engine, `reels\`). Python: `.venv\Scripts\python.exe -P` from the project folder
   Two engines: Chatterbox (default) or VoiceStudio (`voice.py make <folder> --engine voicestudio`; the VoiceStudio
   app must be installed and open; it is reached only at 127.0.0.1, see `reels\voice_vs.py`). VoiceStudio's default
   model is non-commercial: use a model whose licence allows commercial use.
+- **niche-research** skill ("research <channel or topic>"): what people in the niche are reacting to this month,
+  written to `learn\<channel>\trends.md` (topics, questions, arguments, angles) for the next batch. Uses the
+  third-party `last30days` plugin when installed (`/plugin marketplace add mvanhorn/last30days-skill`,
+  `/plugin install last30days`): always without browser cookies or a logged-in Reddit session; keys are the user's
+  to add. Falls back to vidIQ or web search. Channel topics: `research_topics` in `channels.json`.
 - **AI-generated video** (`aigen\`, open-higgsfield-skills, MIT; install with `setup\setup_aigen.ps1`): organic
   posts only, never campaigns; runs on Google Colab, not this laptop's GPU; every such post carries the AI label;
   no real people, brand or game characters. Rules and how to run: `aigen\README.md`.

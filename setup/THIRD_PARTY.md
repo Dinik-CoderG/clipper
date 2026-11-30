@@ -34,3 +34,5 @@ SOFTWARE.
 - **VoiceStudio** (https://github.com/debpalash/VoiceStudio, AGPL-3.0): a separate program the user installs.
   `reels\voice_vs.py` only calls its local API; none of its code is in this project. Its model weights have
   their own licences (the default OmniVoice weights are non-commercial).
+- **last30days** (https://github.com/mvanhorn/last30days-skill, MIT, (c) 2026 Matt Van Horn): a Claude Code
+  plugin the user installs; the `niche-research` skill calls it. None of its code is in this project.
