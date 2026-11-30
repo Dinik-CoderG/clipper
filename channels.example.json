@@ -23,7 +23,6 @@
       "crypto",
       "violent"
     ],
-    "max_posts_per_day": 3,
     "post_times_ist": [
       "20:30",
       "23:00"
@@ -63,7 +62,6 @@
       "crypto",
       "violent"
     ],
-    "max_posts_per_day": 3,
     "post_times_ist": [
       "20:30",
       "23:00"

@@ -11,7 +11,7 @@ the project folder.
 
 ## 1. Which channel
 Read `channels.json`. One entry per channel: `id`, `niche` (words), `platforms`, `instagram` /
-`youtube` handles, `content_rewards_account`, `followers`, `tier1_pct`, `avoid`, `max_posts_per_day`,
+`youtube` handles, `content_rewards_account`, `followers`, `tier1_pct`, `avoid`,
 `post_times_ist`. If the user didn't name a channel and there is more than one, ask which. If the channel isn't
 in the file, ask for its niche and platforms and add it. Never mix channels: a campaign belongs to one channel.
 
