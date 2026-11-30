@@ -44,6 +44,9 @@ run the **channel-review** skill first. Then build this batch from it: about 70%
 about 30% are the tests listed in the Editor's notes (one change each), and nothing under "Stop or change" is
 repeated unchanged. Give every clip in `edit.json` `"tags": {"format", "game", "footage", "test"}`. With no
 playbook (new channel), work from the brief, the niche outliers and the default rules.
+Also read `learn\<channel>\hook_bank.md` (hook shapes winning in the niche right now: use the shape, our own
+words, and only what the brief's facts support) and follow every line under "Lessons so far" in the playbook.
+If the playbook lists "Hits to remake" from this campaign, include those remakes within the campaign's limits.
 
 ## 1. Brief → rules
 1. Read the whole brief; if it links a Google Doc, read that too (`/mobilebasic` URL = plain text).

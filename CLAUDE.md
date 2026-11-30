@@ -10,7 +10,8 @@ engine, `reels\`). Python: `.venv\Scripts\python.exe -P` from the project folder
   clips count as options when they still have footage and budget), and after the user picks and says yes, joins it,
   downloads brief + footage, and continues into campaign-pack. Full pipeline: find-campaigns → campaign-pack →
   meta-schedule.
-- **channel-review** skill ("review <channel>"): the learning loop. Pulls post results in Chrome, joins them with
+- **channel-review** skill ("review <channel>"): the learning loop (plus `reels\scout.py`: weekly watchlist scout →
+  `hook_bank.md` and `content_map.md`; hits get 3 remakes, flops get one lesson via `learn.py lesson`). Pulls post results in Chrome, joins them with
   each clip's recipe (`reels\learn.py`) and writes `learn\<channel>\playbook.md`: do more, stop, test next. One
   playbook per channel; the other skills read it before every batch and tag clips so results can be traced.
 - **campaign-pack** skill (`/campaign-pack`, or "make the pack for this brief"): brief PDF in `inbox\` → edited

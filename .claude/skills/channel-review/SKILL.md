@@ -32,6 +32,25 @@ Posts younger than 48 hours are still growing: pull them, but mark them `"young"
 Write the rows to `learn\<channel>\pulled_<date>.json` in the format in `reels\learn.py`, then
 `reels\learn.py add <channel> learn\<channel>\pulled_<date>.json` (it updates posts already stored).
 
+## 2b. Scout the watchlist (once a week, read-only)
+The channel's `watchlist` in `channels.json` is 3-6 accounts in its niche that post what we could make with
+allowed footage. If it's empty, propose accounts (the channel's reference pages, or one
+`vidiq_instagram_account_discovery` search) and ask the user before saving them. Skip this step if
+`learn\<channel>\watch.json` was updated in the last 6 days.
+1. For each account read its recent reels or Shorts: link, date, views, likes, comments, length, first caption
+   line, pinned or not. Cheapest route first: `vidiq_ig_profile_reels` (5 credits per account, 12 reels) when
+   vidIQ has credits to spare (check the balance; keep 50 in reserve), otherwise the profile's Reels tab in
+   Chrome. YouTube accounts: the channel's Shorts tab in Chrome.
+2. Write `learn\<channel>\watch_<date>.json` (format in `reels\scout.py`), then
+   `reels\scout.py add <channel> <file>` and `reels\scout.py build <channel>`.
+3. For the new outliers only (at most 5 per review), open the reel and record what the caption can't tell you:
+   `hook` = the words on screen or spoken in the first 2 seconds, `opening` = what the first second shows, plus
+   `game`, `topic`, `format`. `vidiq_watch_shortform_content` (10 credits each) or watching it in Chrome. Add
+   them with `scout.py add` and build again.
+Result: `hook_bank.md` (which hook shapes are winning there right now, with examples) and `content_map.md` (what
+worked for them that we haven't made). We take the **shape** of a hook and the kind of opening shot, in our
+own words. Never copy a line, a caption, an edit or footage from a watched account.
+
 ## 3. Build the playbook
 `reels\learn.py build <channel>` → `learn\<channel>\playbook.md` and `playbook.json`. It matches each post to its
 clip recipe (`edit.json`, `plan\posts.json`, `scheduled.json`) and compares groups: hook pattern and length, clip
@@ -51,11 +70,25 @@ The script only counts. You add judgement, in a section `## Editor's notes (<dat
   pattern pov instead of statement"). Keep earlier notes; mark tests that were run with their result.
 - Fewer than 10 posts: say plainly that these are hints. Never present a pattern from 2-3 posts as a rule.
 
+## 4b. Hits and flops (every post that has had 3 days)
+The playbook lists them under "Hits to remake" and "Flops that still need their one lesson".
+- **Flop** (0.4x usual or less): look at the clip and its numbers and write **one** lesson, specific enough to act
+  on ("23:00 IST posts got under 10 views here: post at 20:00 only", "question hooks lost to statements on this
+  channel"). Not a list. `reels\learn.py lesson <channel> <url> "<lesson>"`.
+- **Hit** (3x usual and 300+ views): write its lesson the same way (what made it work), then plan **three new
+  versions** for the next batch: same core moment, a different hook from the hook bank each, a different first
+  beat, and a different cover. Tag them `"test": "remake of <id>: <hook shape>"`. For a campaign clip the remakes
+  count against the campaign's repost and submission limits and must each be a visibly different edit; never
+  post the same cut twice. If the limits don't allow it, remake only for organic posts.
+- Rebuild (`learn.py build`) so the lessons print in the playbook. The next batch must follow every lesson.
+
 ## 5. Tell the user (short)
 Where the channel stands (median views, watched %, shares per 1,000, payout-line hits), the 2-3 things to do
 more, the 2-3 to stop, and the tests planned. Then continue with whatever skill called this one.
 
 ## How the other skills use the playbook
+- **Hook bank, content map, lessons:** read `hook_bank.md`, `content_map.md` and the playbook's "Lessons so
+  far" before writing hooks, picking organic subjects, or planning post times.
 - **find-campaigns:** "views needed to get paid" is compared with this channel's real median and best posts; the
   campaigns whose footage suits the formats under "Do more" rank first in your opinion column.
 - **campaign-pack / gamer-organic:** about 70% of a batch follows "Do more"; about 30% are the planned tests.

@@ -93,6 +93,11 @@ getting hurt, first reactions to a new official trailer (Nintendo only, see `own
 - Drop the files in `own\<game>\`.
 
 ## Steps
+0. **Hook bank and content map.** Read `learn\<channel>\hook_bank.md` and `content_map.md` (made by the
+   channel-review skill's watchlist scout). Pick subjects from "Worked for them, not made by us yet" that our
+   footage rules allow, and write each hook in a shape that is winning there now, in our own words. Follow
+   every line under "Lessons so far" in the playbook, and make the remakes it lists under "Hits to remake".
+   Tag each clip with `game`, `topic`, `format` so the map can tell what we've made.
 0. **Playbook.** Read `learn\<channel>\playbook.md` (run the **channel-review** skill if it's missing with 5+
    posts, or older than 7 days). About 70% of the posts follow "Do more", about 30% are its planned tests; give
    every clip `"tags": {"format", "game", "footage", "test"}`.

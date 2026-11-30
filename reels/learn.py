@@ -2,6 +2,12 @@ r"""The learning loop: join each post's results with how the clip was made, and 
 
 usage: learn.py add <channel> <pulled.json>     merge freshly pulled metrics into learn\<channel>\posts.json
        learn.py build <channel>                 write learn\<channel>\playbook.md and playbook.json
+       learn.py lesson <channel> <post url> "<one lesson>"    record the one lesson from a hit or a flop
+
+Hits and flops: a post at least 3 days old is a HIT at 3x the channel's usual views or more (and at least 300
+views, so a lucky 30-view post on a tiny channel doesn't count), and a FLOP at 0.4x or less. A hit gets three
+new versions with different hooks and openings in the next batch; a flop gets one written lesson. Lessons live
+in learn\<channel>\lessons.json and are printed in the playbook; the next batch must follow them.
 
 pulled.json (what Claude reads from Instagram Insights / YouTube Studio / Content Rewards), one row per post:
 [{"platform": "instagram", "url": "https://www.instagram.com/reel/...", "posted_at": "2026-11-16 20:30",
@@ -183,6 +189,28 @@ def cmd_build(channel: str) -> None:
         b = base.get(p["platform"])
         p["x_usual"] = round(p["views"] / b, 2) if p["views"] is not None and b else None
 
+    # hits and flops, judged only once a post has had 3 days
+    lessons = load(folder / "lessons.json", [])
+    learned = {l["url"] for l in lessons}
+    hits, flops = [], []
+    for p, r in zip(posts, rows):
+        age = None
+        try:
+            t0 = datetime.strptime(r["posted_at"][:16], "%Y-%m-%d %H:%M")
+            t1 = datetime.strptime(r.get("pulled_at", "")[:16], "%Y-%m-%d %H:%M")
+            age = (t1 - t0).total_seconds() / 86400
+        except Exception:  # noqa: BLE001
+            pass
+        p["age_days"] = None if age is None else round(age, 1)
+        p["verdict"] = None
+        if age is not None and age >= 3 and p["x_usual"] is not None:
+            if p["x_usual"] >= 3 and (p["views"] or 0) >= 300:
+                p["verdict"] = "hit"
+                hits.append(p)
+            elif p["x_usual"] <= 0.4:
+                p["verdict"] = "flop"
+                flops.append(p)
+
     groups = {}
     for p in posts:
         for k, v in p["f"].items():
@@ -233,6 +261,16 @@ def cmd_build(channel: str) -> None:
         f = p["f"]
         L.append(f"- {p['x_usual']:g}x ({p['views']:,} views): \"{p['hook'][:70]}\" · {f.get('hook pattern')} · "
                  f"{f.get('length') or '?'} · {f.get('cuts') or '?'}")
+    L += ["", "## Hits to remake (3 new hooks each)"]
+    L += [f"- {p['x_usual']:g}x ({p['views']:,} views): \"{p['hook'][:70]}\" · {p['url']}"
+          f"{'' if p['url'] in learned else ' · LESSON NOT WRITTEN YET'}" for p in hits] or \
+         ["- none yet (a hit = 3x usual and 300+ views after 3 days)"]
+    L += ["", "## Flops that still need their one lesson"]
+    L += [f"- {p['x_usual']:g}x ({p['views']:,} views): \"{p['hook'][:70]}\" · {p['f'].get('hook pattern')} · "
+          f"{p['f'].get('length') or '?'} · {p['f'].get('post hour (IST)') or '?'} · {p['url']}"
+          for p in flops if p["url"] not in learned] or ["- none waiting"]
+    L += ["", "## Lessons so far (the next batch must follow these)"]
+    L += [f"- {l['date']} ({l['verdict'] or 'note'}, {l.get('x_usual', '?')}x): {l['lesson']}" for l in lessons[-25:]] or ["- none yet"]
     L += ["", "## Not tested enough (fewer than 4 posts): candidates for the next tests"]
     L += [f"- {t['feature']} = {t['value']} ({t['n']} posts, {fmt(t['x_usual'])}x so far)" for t in few[:25]] or ["- none"]
     L += ["", "## How the skills must use this",
@@ -242,9 +280,24 @@ def cmd_build(channel: str) -> None:
           "- Watch time and shares outrank raw views when they disagree: Instagram and YouTube rank on them."]
     (folder / "playbook.md").write_text("\n".join(L) + "\n", encoding="utf-8")
     (folder / "playbook.json").write_text(json.dumps({"built": datetime.now().isoformat(timespec="minutes"),
-                                                      "posts": posts, "groups": table, "keep": keep, "drop": drop},
+                                                      "posts": posts, "groups": table, "keep": keep, "drop": drop,
+                                                      "hits": [p["url"] for p in hits], "flops": [p["url"] for p in flops],
+                                                      "lessons": lessons},
                                                      indent=1, ensure_ascii=False, default=str), encoding="utf-8")
     print("\n".join(L))
+
+
+def cmd_lesson(channel: str, url: str, text: str) -> None:
+    folder = ROOT / "learn" / channel
+    pb = load(folder / "playbook.json", {})
+    post = next((p for p in pb.get("posts", []) if p.get("url") == url), None)
+    if not post:
+        sys.exit("that url isn't in the playbook: run build first, and copy the url exactly")
+    lessons = [l for l in load(folder / "lessons.json", []) if l["url"] != url]
+    lessons.append({"url": url, "date": datetime.now().strftime("%Y-%m-%d"), "verdict": post.get("verdict"),
+                    "x_usual": post.get("x_usual"), "hook": post.get("hook"), "lesson": " ".join(text.split())})
+    (folder / "lessons.json").write_text(json.dumps(lessons, indent=1, ensure_ascii=False), encoding="utf-8")
+    print(f"{len(lessons)} lessons recorded for {channel}")
 
 
 def main() -> None:
@@ -253,6 +306,8 @@ def main() -> None:
         cmd_add(a[1], Path(a[2]))
     elif len(a) >= 2 and a[0] == "build":
         cmd_build(a[1])
+    elif len(a) >= 4 and a[0] == "lesson":
+        cmd_lesson(a[1], a[2], a[3])
     else:
         sys.exit(__doc__)
 
