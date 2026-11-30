@@ -63,3 +63,6 @@ reels/frames/experimental/
 !reels/frames/real/*.jpg
 !reels/frames/real/*.png
 !reels/frames/real/assets/*/*.png
+
+# ---- AI video pack: skills are copied here by setup\setup_aigen.ps1
+aigen/.claude/

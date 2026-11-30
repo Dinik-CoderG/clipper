@@ -14,6 +14,11 @@ or
                                                                           ("text" is what you said: the caption)
 Optional per clip: "voice_style": {"exaggeration": 0.5, "cfg_weight": 0.5}  (higher exaggeration = more energy)
 
+Engines for the cloned voice: Chatterbox (default, .venv-voice) or VoiceStudio. For VoiceStudio add
+--engine voicestudio to "make" (or set CLIPPER_VOICE_ENGINE=voicestudio): the VoiceStudio app must be installed
+and open on this PC; see voice_vs.py. voice_style applies to Chatterbox only. Compare both on one clip before
+choosing: make it once with each and listen.
+
 Posts using the cloned voice must carry the platforms' AI label (Instagram "AI info", YouTube "Altered or
 synthetic content: Yes"); set "ai_voice": true on them in plan\posts.json and check_plan.py will remind you.
 """
@@ -34,6 +39,7 @@ import campaign  # noqa: E402
 
 REF = CLIPPER / "likeness" / "voice_ref.wav"
 VOICE_PY = Path(os.environ.get("CLIPPER_VOICE_PY", CLIPPER / ".venv-voice" / "Scripts" / "python.exe"))
+ENGINE = os.environ.get("CLIPPER_VOICE_ENGINE", "chatterbox").lower()
 WORDS_PER_CAPTION = 4
 
 
@@ -114,7 +120,9 @@ def make(root: Path, only: set[str]) -> None:
     if tts:
         if not REF.exists():
             sys.exit("no voice sample yet: run  voice.py enroll <recording>")
-        if not VOICE_PY.exists():
+        if ENGINE not in ("chatterbox", "voicestudio"):
+            sys.exit(f'unknown voice engine "{ENGINE}": use chatterbox or voicestudio')
+        if ENGINE == "chatterbox" and not VOICE_PY.exists():
             sys.exit(f"voice environment missing ({VOICE_PY}): run setup_voice.ps1 first")
         groups: dict[tuple, list] = {}
         for c, i, ln in tts:
@@ -124,8 +132,11 @@ def make(root: Path, only: set[str]) -> None:
         for (ex, cfg), lines in groups.items():
             with tempfile.NamedTemporaryFile("w", suffix=".json", delete=False, encoding="utf-8") as f:
                 json.dump({"ref": str(REF), "exaggeration": ex, "cfg_weight": cfg, "lines": lines}, f)
-            print(f"speaking {len(lines)} line(s) in your cloned voice...", flush=True)
-            subprocess.run([str(VOICE_PY), str(TOOL / "voice_worker.py"), f.name], check=True)
+            print(f"speaking {len(lines)} line(s) in your cloned voice ({ENGINE})...", flush=True)
+            if ENGINE == "voicestudio":
+                subprocess.run([sys.executable, "-P", str(TOOL / "voice_vs.py"), f.name], check=True)
+            else:
+                subprocess.run([str(VOICE_PY), str(TOOL / "voice_worker.py"), f.name], check=True)
             os.unlink(f.name)
 
     # 2. one voice track per clip + captions
@@ -218,6 +229,13 @@ def mix(root: Path, only: set[str]) -> None:
 
 
 def main() -> None:
+    global ENGINE
+    if "--engine" in sys.argv:
+        i = sys.argv.index("--engine")
+        if i + 1 >= len(sys.argv):
+            sys.exit("--engine needs a name: chatterbox or voicestudio")
+        ENGINE = sys.argv[i + 1].lower()
+        del sys.argv[i:i + 2]
     if len(sys.argv) >= 3 and sys.argv[1] == "enroll":
         return enroll(Path(sys.argv[2]))
     if len(sys.argv) < 3 or sys.argv[1] not in ("make", "mix"):

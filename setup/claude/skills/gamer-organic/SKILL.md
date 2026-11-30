@@ -93,6 +93,11 @@ getting hurt, first reactions to a new official trailer (Nintendo only, see `own
 - Drop the files in `own\<game>\`.
 
 ## Steps
+0. **Hook bank and content map.** Read `reels\hook_shapes.md`, `learn\<channel>\hook_bank.md` and `content_map.md` (made by the
+   channel-review skill's watchlist scout). Pick subjects from "Worked for them, not made by us yet" that our
+   footage rules allow, and write each hook in a shape that is winning there now, in our own words. Follow
+   every line under "Lessons so far" in the playbook, and make the remakes it lists under "Hits to remake".
+   Tag each clip with `game`, `topic`, `format` so the map can tell what we've made.
 0. **Playbook.** Read `learn\<channel>\playbook.md` (run the **channel-review** skill if it's missing with 5+
    posts, or older than 7 days). About 70% of the posts follow "Do more", about 30% are its planned tests; give
    every clip `"tags": {"format", "game", "footage", "test"}`.
@@ -100,7 +105,9 @@ getting hurt, first reactions to a new official trailer (Nintendo only, see `own
    `rules.json` = `{"name": "Own posts: <game>", "violence_banned": true, "caption_notice": "<from
    game_policies.json, or empty>"}`.
 2. **Moments.** `reels\analyze.py <folder>` then `reels\find_moments.py <folder> --min 6 --max 15 --top 25
-   --per-source 8` (violent windows are dropped by default).
+   --per-source 8` (violent windows are dropped by default). For commentary or stream footage run
+   `reels\transcribe.py <folder>` first: find_moments then ranks from the words (whole sentences, opening line,
+   makes sense alone, finished ending) and uses the channel's `priors.json`. Tag every clip with its `angle`.
 3. **Pick by eye.** For each candidate, make a 1 fps sheet of the window
    (`ffmpeg -ss <start> -t <len> -i <src> -vf fps=1,scale=320:-1,tile=6x3 sheet.jpg`) and keep only clips where:
    a face is clear in the first second, the reaction is complete, and nothing from the violence list appears.
@@ -110,18 +117,27 @@ getting hurt, first reactions to a new official trailer (Nintendo only, see `own
    a short hook above the monitor, no `frame`/`layout` keys, then run `reels\edit_viral.py <folder>`. Set
    `focus` so the NPC's face sits in the middle of the screen, and use a gentle `zoom` push-in so the face fills
    the monitor. No captions burned in unless there's speech.
+4b. **Pass mark.** `reels\predict.py <folder>`: every clip must reach the channel's `min_score` (default 80).
+   Fix and re-render clips marked FIX (real edit changes only, up to 3 rounds), then replace or drop what still
+   fails, exactly as in the campaign-pack skill's pass-mark step. The user doesn't review scores; report them in
+   the summary.
 5. **Covers.** `edit_viral.py` writes one per clip; set `cover_at` in `edit.json` to the moment the reaction
    peaks.
 6. **Voice (optional).** Only if the user wants it for this series: 1 short line in the user's voice per clip via
    `reels\voice.py` (see CLAUDE.md), and `"ai_voice": true` on cloned-voice posts so the AI label reminder fires.
+   The voice can come from Chatterbox (default) or VoiceStudio (`--engine voicestudio`, app open on this PC). The
+   first time VoiceStudio is available, make one clip with each and let the user pick by ear; keep using the pick.
    The reference format works without voice.
-7. **Captions.** One line, max 8 words, written like a gamer talking: a choice question or a deadpan line
+7. **Captions.** (For organic posts the ig-\* and yt-\* writing skills may help: `/ig-caption` to see what the
+   feed shows before "... more", `/ig-human` to strip machine-sounding wording, `/ig-carousel`, `/ig-story`,
+   `/yt-package` for Shorts titles. They draft only; this skill's rules and CLAUDE.md win where they differ.)
+   One line, max 8 words, written like a gamer talking: a choice question or a deadpan line
    ("Would you take the burger?", "He was NOT ready for this"). No clickbait or false claims. 0-3 hashtags
    (game name + #gaming). Add the policy's `caption_notice` if any. Pinned comment: a question that invites
    answers ("What should I give him next? 👇").
 8. **Plan.** Write `plan\posts.json` with `"organic": true` on every post. One organic post a day, at a time
-   the campaign plans don't use: read every active campaign's `plan\posts.json` for the same dates and keep the
-   whole account at **3 posts a day or fewer, 120+ min apart**. Default organic slot 18:00 IST, then 16:00.
+   the campaign plans don't use: read every active campaign's `plan\posts.json` for the same dates and keep
+   posts on the account **120+ min apart**. Default organic slot 18:00 IST, then 16:00.
 9. **Check.** `reels\check_plan.py <folder>`; fix all FAILs. Then confirm the combined day counts across all
    active plans yourself.
 10. **Plan PDF.** Build `own_<game>_<date>_Plan.pdf` from `reels\templates\plan_pdf_template.py` like the campaign

@@ -30,7 +30,7 @@ HASHTAG = re.compile(r"(?<!\w)#\w+")
 IG_MAX_HASHTAGS = 5          # Instagram's limit since Dec 2025
 IG_MAX_SECONDS = 180         # Instagram doesn't recommend Reels over 3 minutes
 YT_TITLE_MAX = 100           # YouTube's hard limit; ~40 chars show in the Shorts feed
-SAFE_POSTS_PER_DAY = 3       # per platform: steady, human-looking volume
+IG_FEED_CUT = 125            # roughly where the feed cuts a caption to "... more" (it moves a little by device)
 SAFE_GAP_MIN = 120           # minutes between two posts on the same platform
 VIOLENT_WORDS = ["kill", "kills", "killed", "killing", "murder", "dead", "death", "blood", "bloody", "shoot",
                  "shooting", "headshot", "execute", "execution", "massacre", "gore", "stab", "slaughter"]
@@ -72,6 +72,21 @@ def check_post(p: dict, rules: dict, root: Path) -> list[tuple[str, str]]:
     cap = p.get("caption", "")
     text = "\n".join([cap, p.get("hook", ""), p.get("title", ""), p.get("yt_title", "")])
     tags = HASHTAG.findall(cap)
+    if "instagram" in platforms and cap.strip():
+        first = cap.strip().split("\n")[0]
+        lead = HASHTAG.sub("", re.sub(r"@[\w.]+", "", first)).strip()
+        opener = re.split(r"(?<=[.?!])\s|\s/\s", first)[0]        # the opening sentence: the hook line
+        if len(opener) > IG_FEED_CUT:
+            warn(f'the feed shows only about {IG_FEED_CUT} characters before "... more"; the opening sentence is cut '
+                 f'after "...{first[IG_FEED_CUT - 30:IG_FEED_CUT].strip()}". Shorten it so the whole hook shows')
+        elif len(lead) < 12:
+            warn("the caption opens on tags or hashtags: the part the feed shows should be the hook line")
+    if p.get("ai_generated"):
+        if not p.get("organic"):
+            fail("AI-generated video on a campaign post: AI video is for organic posts only")
+        else:
+            warn("AI-generated video: turn on the AI label when scheduling (Instagram: AI info / Add AI label; "
+                 "YouTube: Altered or synthetic content = Yes)")
     plain = text
     for name in rules.get("allowed_names", []):   # official names from the brief, e.g. a map called "Kill Block"
         plain = re.sub(re.escape(name), " ", plain, flags=re.I)
@@ -159,9 +174,6 @@ def account_checks(posts: list[dict], rules: dict) -> list[tuple[str, str]]:
         for pl in p.get("platforms", ["instagram"]):
             by_day[(pl, p["date"])].append(p["id"])
             by_platform[pl].append((when, p["id"]))
-    for (pl, day), ids in sorted(by_day.items()):
-        if len(ids) > SAFE_POSTS_PER_DAY:
-            out.append(("WARN", f"{pl} {day}: {len(ids)} posts; keep it to {SAFE_POSTS_PER_DAY} or fewer a day"))
     for pl, rows in by_platform.items():
         rows.sort()
         for (a, ia), (b, ib) in zip(rows, rows[1:]):

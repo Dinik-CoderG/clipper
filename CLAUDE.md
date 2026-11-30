@@ -10,28 +10,45 @@ engine, `reels\`). Python: `.venv\Scripts\python.exe -P` from the project folder
   clips count as options when they still have footage and budget), and after the user picks and says yes, joins it,
   downloads brief + footage, and continues into campaign-pack. Full pipeline: find-campaigns → campaign-pack →
   meta-schedule.
-- **channel-review** skill ("review <channel>"): the learning loop. Pulls post results in Chrome, joins them with
+- **channel-review** skill ("review <channel>"): the learning loop (plus `reels\scout.py`: weekly watchlist scout →
+  `hook_bank.md` and `content_map.md`; hits get 3 remakes, flops get one lesson via `learn.py lesson`). Pulls post results in Chrome, joins them with
   each clip's recipe (`reels\learn.py`) and writes `learn\<channel>\playbook.md`: do more, stop, test next. One
   playbook per channel; the other skills read it before every batch and tag clips so results can be traced.
 - **campaign-pack** skill (`/campaign-pack`, or "make the pack for this brief"): brief PDF in `inbox\` → edited
   clips, covers, posting-plan PDF, phone reminders (`schedule.ics`), then (one yes) scheduling via meta-schedule.
 - **meta-schedule** skill: schedules a plan's posts in Meta Business Suite (and YouTube Studio) through Claude in
   Chrome. Needs Claude Code started with `claude --chrome`; one explicit yes for the whole listed schedule.
+- **ig-\* and yt-\* skills** (third-party, MIT, see `setup\THIRD_PARTY.md`): writing helpers for **organic posts
+  only**: `/ig-reel`, `/ig-caption`, `/ig-human`, `/ig-carousel`, `/ig-story`, `/ig-profile`, `/ig-plan`, `/ig-viral`,
+  `/ig-comment`, `/ig-reply`, `/ig-dm`, `/ig-repurpose`, `/ig-audit`, and `/yt-script`, `/yt-shorts`, `/yt-package`,
+  `/yt-seo`, `/yt-retention`, `/yt-edit`, `/yt-chapters`, `/yt-plan`, `/yt-viral`, `/yt-comment`, `/yt-audit`. They
+  only write drafts: nothing they produce is posted, sent or scheduled without the user's yes, and comments,
+  replies and DMs are always sent by the user by hand. Campaign posts keep following the brief and campaign-pack;
+  every rule below beats anything these skills suggest.
 - `/daily-clips`: the daily trending job (never post its output unless a campaign covers that source).
 - **gamer-organic** skill (`/gamer-organic`): the user's own gameplay in `own\<game>\` → organic (non-ad) posts,
   mainly the POV NPC-reaction series, planned around the campaign posts.
 - Voice for organic posts: one-time `setup_voice.ps1`, then `reels\voice.py enroll <recording>`; per clip
   `voice.py make` → `render.py` → `voice.py mix`. The voice sample lives in `likeness\` and never leaves this PC.
+  Two engines: Chatterbox (default) or VoiceStudio (`voice.py make <folder> --engine voicestudio`; the VoiceStudio
+  app must be installed and open; it is reached only at 127.0.0.1, see `reels\voice_vs.py`). VoiceStudio's default
+  model is non-commercial: use a model whose licence allows commercial use.
+- **AI-generated video** (`aigen\`, open-higgsfield-skills, MIT; install with `setup\setup_aigen.ps1`): organic
+  posts only, never campaigns; runs on Google Colab, not this laptop's GPU; every such post carries the AI label;
+  no real people, brand or game characters. Rules and how to run: `aigen\README.md`.
 
 ## Scripts (reels\)
-analyze.py · subs.py · gore_check.py · find_moments.py (ranks moments: hook, retention, payoff, visible change, loop,
+analyze.py · subs.py · gore_check.py · find_moments.py (ranks moments; with a transcript, talking footage is ranked from the words: whole sentences, opening line, stands alone, finished ending, and the channel's priors.json from learn.py's wording audit; otherwise hook, retention, payoff, visible change, loop,
 brightness, YouTube replay heatmap) · edit_viral.py (beats: cuts, zooms, word captions, end card; no whoosh; top quality, no size limit) ·
 make_photo_frame.py (builds the desk frames in frames\ from the real desk photos) · speech_edit.py + speaker.py + transcribe.py (talking footage: word-timed captions, pause/um trimming,
 full-screen framing on whoever is speaking, GPU transcription) · make_setup_frame.py (old
-drawn frame, not used) · render.py (old TV-frame style) · make_covers.py · check_plan.py (rules check, writes schedule.csv/.ics) ·
-voice.py (+ voice_worker.py in .venv-voice) · templates\plan_pdf_template.py
+drawn frame, not used) · render.py (old TV-frame style) · predict.py (pre-publish score out of 100 with weak seconds and fixes, incl. the story arc: open high, spike in 10 s, keep peaking; the pass-mark gate) · make_covers.py · check_plan.py (rules check incl. the ~125-character feed cut on Instagram captions, writes schedule.csv/.ics) · retention.py (retention curve of one clip from YouTube Studio or a reel's Instagram insights: opening loss, drops named by beat, bleed) · hook_shapes.md (standing list of hook shapes that fit clips) ·
+voice.py (+ voice_worker.py in .venv-voice for Chatterbox, voice_vs.py for VoiceStudio) · templates\plan_pdf_template.py
 
 ## Rules that always apply
+- Pass mark: no clip ships below the channel's `min_score` (`channels.json`, default 80) on `reels\predict.py`.
+  The agent fixes the edit and re-renders (3 rounds), then replaces or drops the clip. The user never reviews
+  scores by hand; the summary reports them. Real edit changes only, never filler effects to move the number.
 - Clip quality comes first: never shrink, shorten or recompress a clip to fit an upload limit. Clips over 10 MB
   (Claude in Chrome's upload limit) are scheduled by the user by hand and listed in the summary.
 - Never read or print `.env` (API keys).
@@ -39,7 +56,7 @@ voice.py (+ voice_worker.py in .venv-voice) · templates\plan_pdf_template.py
 - The brief beats every default: tags, disclosure position, hashtag count, music, length, banned words.
 - Captions and hooks state only facts from the brief or the brand's official pages (`brief\facts.md`).
 - Minimum payout is per clip: views needed per clip = min payout / rate × 1,000.
-- Account safety: at most 3 posts a day per account, 120+ min apart; no bots, auto-posters that need a password,
+- Account safety: posts 120+ min apart; no bots, auto-posters that need a password,
   boosting, ads, Trial Reels, hidden likes, caption edits after posting, or deleting before the keep-live date.
 - Instagram allows 5 hashtags per post. Reels over 3 minutes aren't recommended.
 - No violent scenes or wording, whatever the brief allows: Reels with violence get restricted and get 0 views.

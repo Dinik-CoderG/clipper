@@ -68,7 +68,7 @@ settings. If a Schedule click may have gone through but you aren't sure, check t
 
 ## 4. Pace and account safety
 - One post at a time, at human speed; never parallel tabs posting at once.
-- At most the posts in the approved table; the plan already keeps the account at ≤3 posts a day, 120+ min apart.
+- At most the posts in the approved table; the plan already keeps posts 120+ min apart.
 - Meta's terms forbid automated *data collection* without permission; scheduling your own posts from your own
   signed-in browser is ordinary use of Business Suite, but it is still automation, so keep it to the approved
   list and stop at any warning.

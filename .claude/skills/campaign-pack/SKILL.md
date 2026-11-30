@@ -42,8 +42,12 @@ clips): keep `rules.json` and `brief\`, re-read the brief and campaign page for 
 Read `learn\<channel>\playbook.md`. If it's missing and the channel has 5+ posts, or it's older than 7 days,
 run the **channel-review** skill first. Then build this batch from it: about 70% of the clips follow "Do more",
 about 30% are the tests listed in the Editor's notes (one change each), and nothing under "Stop or change" is
-repeated unchanged. Give every clip in `edit.json` `"tags": {"format", "game", "footage", "test"}`. With no
+repeated unchanged. Give every clip in `edit.json` `"tags": {"format", "game", "footage", "angle", "test"}` (`angle` = what the clip is about in two or three words, from the playbook's list, e.g. "thing or place found", "streamer reaction", "challenge", so angles can be compared on real results; in a batch, don't make more than a third of the clips the same person with the same angle). With no
 playbook (new channel), work from the brief, the niche outliers and the default rules.
+Also read `reels\hook_shapes.md` (the standing list of hook shapes that fit clips) and
+`learn\<channel>\hook_bank.md` (hook shapes winning in the niche right now: use the shape, our own
+words, and only what the brief's facts support) and follow every line under "Lessons so far" in the playbook.
+If the playbook lists "Hits to remake" from this campaign, include those remakes within the campaign's limits.
 
 ## 1. Brief → rules
 1. Read the whole brief; if it links a Google Doc, read that too (`/mobilebasic` URL = plain text).
@@ -74,6 +78,16 @@ campaign topic (last 14 days, min 10K views). Otherwise web search the campaign 
    default `--min 7 --max 15` for whole moments. It ranks hook, retention, payoff, visible change (before -> after)
    and loop, and down-ranks dark or flat windows (marked DARK). Add `--heatmap <url>` if the footage is on the
    brand's YouTube channel.
+   **Talking footage (streams, shows, podcasts): run `reels\transcribe.py <slug>` first.** With a transcript,
+   find_moments ranks from the words: it starts and ends on whole sentences, scores the opening line, whether the
+   moment makes sense to someone who never saw the stream, and whether it ends on a finished thought, and it lists
+   the problem when one fails ("opens on 'he'", "ends on a question: the answer is cut off"). Fix those by moving
+   the start or end to the sentence it names, or by a hook text that names the subject; never ship a clip that
+   needs the previous minute to make sense. A source gives what it honestly holds (about 3 clips under 15 min, 6
+   under 30, 10 under 60, 15 beyond) and anything well below that source's best is left out: a smaller strong
+   batch beats a padded one. Don't raise `--top` or lower `--floor` to hit a round number.
+   It also reads `learn\<channel>\priors.json` (what the wording audit found in this channel's winners) and
+   nudges matching moments up; the line "words from past winners" in `moments.md` shows where.
 3. **Look at the footage yourself; the scores only shortlist.** For every source you may use, make a timestamped
    sheet and open it:
    `ffmpeg -i <src> -vf "fps=1,scale=240:-1,drawtext=text='%{pts\:flt}':fontsize=20:fontcolor=yellow:box=1:boxcolor=black,tile=8x6" -frames:v 1 sheet.jpg`
@@ -90,7 +104,10 @@ campaign topic (last 14 days, min 10K views). Otherwise web search the campaign 
 Clips are **edited**, not trimmed: `reels\edit_viral.py` (format in its docstring) builds each clip from `edit.json`.
 1. Write `edit.json`, one entry per clip (6-10 clips). Each clip is a **story in beats**:
    - Beat 1 (0-2 s) is the strongest picture, with the hook on screen from frame 1 (max 8 words, `*one word*`
-     highlighted, true to `brief\facts.md`, no violent wording).
+     highlighted, true to `brief\facts.md`, no violent wording). When the clip has speech, the on-screen hook uses
+     different words from the spoken first line and is the shorter of the two (aim for 6 words or fewer).
+   - The last beat points back at the first: a word from the hook, or the opening picture again, so a replay
+     reads as a continuation.
    - A new beat every 1-2.5 s: hard cut, `zoom` punch-in or slow push on every beat, `flash` on the big cuts.
      No whoosh or transition sounds on cuts: the user doesn't want them on any clip (21 Nov 2026); `sfx` stays
      `"none"` unless the user asks for a sound.
@@ -115,6 +132,19 @@ Clips are **edited**, not trimmed: `reels\edit_viral.py` (format in its docstrin
    (`ffmpeg -i clips\<id>.mp4 -vf "fps=2,scale=180:-1,tile=12x2" -frames:v 1 check.jpg`): each beat shows what its
    caption says, hook and captions readable and inside the safe zone, nothing from the violence list, no beat
    that's dark or empty. Fix `edit.json` and re-render until every clip passes. Check each cover too.
+4. **Pass mark (no clip ships below it).** `reels\predict.py <slug>` scores every rendered clip out of 100 and
+   lists the weak seconds and the fix for each. The pass mark is the channel's `min_score` in `channels.json`
+   (default 80). For every clip marked FIX:
+   - apply its fixes in `edit.json` with real edit changes only: open on a stronger shot, split or shorten long
+     beats, cut to another shot, trim dead seconds, brighten, add the missing caption, change the length;
+   - render that clip again and score it again. Up to **3 rounds** per clip.
+   - Still below the mark after 3 rounds: the moment is the problem. Replace it with the next best candidate
+     from step 4 and start it fresh; if there is none, drop the clip.
+   - Never raise a score with flashes, shakes, noise or filler cuts that add nothing: that is low-quality
+     editing, and the eye check in step 3 must still pass after every change.
+   The user does not review scores. Don't ask them to. Report in the summary only: each shipped clip's score,
+   how many needed fixing, and any that were replaced or dropped and why. Scores are saved in
+   `clips\scores.json` and the learning loop compares them with real results.
 
 ## 5b. Talking footage (podcasts, streams, shows, interviews)
 When the footage is people talking, the clip is built from the **words**, not from visual moments:
@@ -133,19 +163,20 @@ When the footage is people talking, the clip is built from the **words**, not fr
    in the spec only if it keeps picking the wrong person.
 5. Render with `reels\edit_viral.py` and check each clip at 2 fps as in step 5: the speaker is the one framed in
    every beat, the face is whole and not cut by a tile edge, captions match the speech, no cut lands mid-word.
-   No sound effects or flashes on talking clips unless the brief's style is loud.
+   No sound effects or flashes on talking clips unless the brief's style is loud. Then the pass mark (step 5,
+   point 4) applies to talking clips too.
 
 ## 6. Plan
 1. Write `plan\posts.json` (fields as in `campaigns\_template\plan\posts.json`):
    - Platforms: only those the campaign pays **and** the user posts to (Instagram; YouTube Shorts when paid).
-   - Times: the channel's `post_times_ist` in `channels.json` (default 20:30, then 23:00 IST). At most 3 posts a day
-     **per channel**, counting every other plan with the same `channel` in its `rules.json` and its organic posts, 120+ min apart. Best clips first; if there's a launch date, a countdown post the
+   - Times: the channel's `post_times_ist` in `channels.json` (default 20:30, then 23:00 IST). Keep posts
+     120+ min apart **per channel**, counting every other plan with the same `channel` in its `rules.json` and its organic posts. Best clips first; if there's a launch date, a countdown post the
      day before.
    - Caption: keyword-first fan line + a question or send/tag prompt, required tags, then disclosure and hashtags
      exactly as `rules.json` says. Own words; never copy other clippers. `yt_title` (4-6 words) for YouTube.
    - `pinned`, `audio` (from the music rule), `why` (outlier proof).
 2. **Organic posts are not part of this skill** (the `gamer-organic` skill makes them). But read any active
-   `campaigns\own_*\plan\posts.json` for the same dates, so the whole account stays at 3 posts a day or fewer,
+   `campaigns\own_*\plan\posts.json` for the same dates, so posts on the account stay
    120+ min apart. Never add a voice, mods or organic footage to campaign clips.
 3. `reels\check_plan.py <slug>`; fix every FAIL and clear violent-wording WARNs, re-run until it passes. It writes
    `schedule.csv` and `schedule.ics`.
