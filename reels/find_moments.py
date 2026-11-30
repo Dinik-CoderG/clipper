@@ -4,7 +4,7 @@ usage: find_moments.py <campaign> [options]
   --sources a,b        only these source files (names without .mp4); default: all in source/
   --min 7 --max 15     clip length range in seconds (default 7-15)
   --top 15             how many moments to output (default 15)
-  --per-source 3       max moments from one source file (default 3)
+  --per-source 3       max moments from one source file (default 3; talking sources use the length-based cap below)
   --heatmap URL[@offset]  YouTube upload of the same footage: use its "Most replayed" data.
                        offset = seconds to add to the YouTube time to get the source time (default 0).
                        Only applies with --sources naming exactly one file, or when there is one source.
@@ -12,6 +12,23 @@ usage: find_moments.py <campaign> [options]
                        red flash, because Instagram doesn't recommend violent content to non-followers; steady red
                        scenery like lava or sunsets is not dropped. Every pick is still checked by eye)
   --claude             have Claude review the top candidates' frame strips (needs ANTHROPIC_API_KEY)
+  --talk / --no-talk   force or forbid transcript-first ranking. Default: automatic, per source, when its
+                       transcript.json has 20+ words per minute of source (streams, shows, podcasts, interviews).
+  --floor 0.8          talking sources only: drop moments scoring under this share of that source's best one.
+                       A smaller strong batch beats a padded one (0 = keep everything).
+
+Talking footage (transcript-first): candidates start and end on sentence boundaries, never mid-sentence, and
+are ranked on the words as well as the picture:
+  line       the opening sentence: short, lands a hook word / question / number, no filler start
+  standalone makes sense to a cold viewer: doesn't open on "he / that / and / because..." pointing at earlier talk
+  ending     stops on a finished sentence with a breath after it, not on a question whose answer is cut off
+  energy     pace of speech and loudness, with the loud part late
+Sources longer than 15 minutes yield at most 6 moments, 30 min 10, 60 min 15, and picks from one source are
+spread at least 20 s apart and mixed across energy levels, so a batch isn't the same clip eleven times.
+
+What worked before: if the campaign's channel (rules.json) has learn/<channel>/priors.json (written by
+learn.py build from real results), words that keep showing up in that channel's winners lift a moment by up
+to 12%, and words that only show up in posts that stayed flat lower it. A nudge, never a filter.
 
 Writes into <campaign>/analysis/:
   moments.json         ranked moments with scores, reasons and flags
@@ -57,6 +74,15 @@ HOOK_WORDS = re.compile(
     r"\b(never|nobody|everyone|biggest|worst|best|insane|crazy|secret|wait|look|watch|what|how|why|no way|oh my|"
     r"finally|new|first|last|reveal|wow)\b", re.I)
 WEIGHTS = {"hook": 0.27, "retention": 0.22, "payoff": 0.13, "change": 0.13, "loop": 0.05, "replay": 0.20}
+TALK_WEIGHTS = {"line": 0.28, "standalone": 0.20, "ending": 0.14, "energy": 0.14, "signals": 0.24}
+TALK_WPM = 20           # words per minute of source: above this the words carry the clip (gameplay with a
+                        # few shouted lines stays on picture-and-sound ranking)
+# opening words that point at something said earlier: a cold viewer has no idea what they refer to
+CONTEXT_OPEN = {"he", "she", "it", "they", "that", "those", "these", "him", "her", "them", "and", "but", "so",
+                "because", "then", "also", "which", "or", "anyway", "yeah", "yes", "no", "right", "exactly", "though"}
+FILLER_OPEN = {"um", "uh", "like", "well", "okay", "ok", "alright", "so", "and", "i", "mean", "you", "know"}
+DANGLING_END = {"and", "but", "so", "because", "the", "a", "to", "of", "or", "with", "that", "is", "was", "like"}
+PRIOR_MAX = 0.12        # how far past results may move a moment's score, either way
 DARK_LUMA = 60          # mean brightness (0-255) below this reads as a black screen on a phone
 FLAT_CONTRAST = 28      # luma std below this = washed-out / foggy / empty picture
 
@@ -164,9 +190,110 @@ def replay_curve(spec: str, n: int, duration: float) -> np.ndarray | None:
     return curve
 
 
+def transcript_sentences(analysis: Path, name: str) -> list[dict]:
+    p = analysis / name / "transcript.json"
+    if not p.exists():
+        return []
+    rows = json.loads(p.read_text(encoding="utf-8"))
+    words = [(float(a), float(b), str(w).strip()) for r in rows for a, b, w in r.get("words", []) if str(w).strip()]
+    if not words:      # no word times: fall back to the transcriber's own segments
+        return [{"start": float(r["start"]), "end": float(r["end"]), "text": (r.get("text") or "").strip(),
+                 "n": len((r.get("text") or "").split())} for r in rows if (r.get("text") or "").strip()]
+    # Whisper's segments break mid-sentence, so rebuild sentences from the words: a sentence ends on . ? !
+    # or where the speaker stops for 0.8 s; very long run-ons are split at a comma or a 0.35 s breath.
+    out, cur = [], []
+    for k, (a, b, w) in enumerate(words):
+        cur.append((a, b, w))
+        gap = words[k + 1][0] - b if k + 1 < len(words) else 9.0
+        long = b - cur[0][0] > 14
+        if re.search(r"[.?!][\"')\]]*$", w) or gap >= 0.8 or (long and (w.endswith(",") or gap >= 0.35)):
+            out.append({"start": cur[0][0], "end": cur[-1][1], "text": " ".join(x[2] for x in cur), "n": len(cur)})
+            cur = []
+    return out
+
+
+def _toks(text: str) -> list[str]:
+    return re.findall(r"[a-z0-9$']+", text.lower())
+
+
+def line_score(first: str) -> tuple[float, list[str]]:
+    """How well the opening sentence works as a hook for someone who has never seen the source."""
+    w, notes = _toks(first), []
+    if not w:
+        return 0.3, notes
+    s = 0.45
+    if len(w) <= 12:
+        s += 0.15
+    elif len(w) > 22:
+        s -= 0.15
+        notes.append("long first sentence: the point lands late")
+    if HOOK_WORDS.search(first):
+        s += 0.15
+    if "?" in first or "!" in first:
+        s += 0.10
+    if re.search(r"[$]\s?\d|\b\d[\d,.]*\b", first):
+        s += 0.10
+    if re.search(r"\b(chat|you|your|guys|bro)\b", first, re.I):
+        s += 0.05
+    if w[0] in FILLER_OPEN and (len(w) < 2 or w[1] in FILLER_OPEN):
+        s -= 0.20
+        notes.append("opens on filler words")
+    return float(min(1.0, max(0.0, s))), notes
+
+
+def standalone_score(first: str) -> tuple[float, list[str]]:
+    w = [x.split("'")[0] for x in _toks(first)]       # it's -> it, that's -> that
+    if not w:
+        return 0.5, []
+    if first.lstrip("\"'( ")[:1].islower():
+        return 0.2, ["starts mid-sentence"]
+    if w[0] in CONTEXT_OPEN:
+        return 0.25, [f'opens on "{w[0]}": needs the sentence before it, or a hook text that names the subject']
+    if any(x in CONTEXT_OPEN - {"and", "but", "so", "or", "no", "yes", "yeah", "right"} for x in w[1:4]):
+        return 0.7, []
+    return 1.0, []
+
+
+def ending_score(last: str, gap_after: float) -> tuple[float, list[str]]:
+    w, notes = _toks(last), []
+    s = 0.6 + min(0.3, max(0.0, gap_after) * 0.5)          # a breath after the last word = a clean out
+    if re.search(r"(\.\.\.|…|,|-)$", last.rstrip()):
+        s -= 0.35
+        notes.append("ends mid-thought")
+    elif last.rstrip().endswith("?"):
+        s -= 0.35
+        notes.append("ends on a question: the answer is cut off")
+    if w and w[-1] in DANGLING_END and "ends mid-thought" not in notes:
+        s -= 0.25
+        notes.append("ends mid-thought")
+    if last.rstrip().endswith("!"):
+        s += 0.10
+    return float(min(1.0, max(0.0, s))), notes
+
+
+def load_priors(root: Path) -> dict:
+    """learn\\<channel>\\priors.json of the campaign's channel: words seen in winners and in flat posts."""
+    try:
+        channel = json.loads((root / "rules.json").read_text(encoding="utf-8-sig")).get("channel")
+        return json.loads((campaign.TOOL.parent / "learn" / channel / "priors.json").read_text(encoding="utf-8"))
+    except Exception:  # noqa: BLE001
+        return {}
+
+
+def prior_mult(priors: dict, text: str) -> tuple[float, list[str]]:
+    if not priors or not text:
+        return 1.0, []
+    low = " " + " ".join(_toks(text)) + " "
+    up = [t for t in priors.get("win_terms", {}) if f" {t} " in low]
+    down = [t for t in priors.get("lose_terms", {}) if f" {t} " in low]
+    m = 1 + max(-PRIOR_MAX, min(PRIOR_MAX, 0.04 * len(up) - 0.03 * len(down)))
+    return m, up[:4]
+
+
 # ---------- window scoring ----------
 
-def score_source(name: str, src: Path, analysis: Path, args, heatmap_spec: str | None) -> tuple[list[dict], dict]:
+def score_source(name: str, src: Path, analysis: Path, args, heatmap_spec: str | None,
+                 priors: dict | None = None) -> tuple[list[dict], dict]:
     meta = probe(src)
     vf = video_features(src)
     n = len(vf["motion"])
@@ -190,6 +317,13 @@ def score_source(name: str, src: Path, analysis: Path, args, heatmap_spec: str |
     words = transcript_words(analysis, name)
     tags = sorted(TAG_WORDS & set(re.split(r"[_\-\s.]+", name.lower())))
     dead_thr = np.percentile(intensity, 25)
+    priors = priors or {}
+    sents = transcript_sentences(analysis, name)
+    wpm = sum(x["n"] for x in sents) / max(meta["duration"] / 60, 0.1)
+    talk = args.talk if args.talk is not None else (wpm >= TALK_WPM and sum(x["n"] for x in sents) >= 100)
+    meta["talk"] = bool(talk and sents)
+    if meta["talk"]:
+        return talk_candidates(name, sents, n, intensity, loud, vf, violent, replay, tags, priors, args), meta
 
     lengths = range(int(args.min), int(args.max) + 1)
     hook_n = int(HOOK_S * FPS)
@@ -247,29 +381,139 @@ def score_source(name: str, src: Path, analysis: Path, args, heatmap_spec: str |
             best["hook_line"] = spoken
         if tags:
             best["score"] *= 1.05
+        said = " ".join(w for a, b, w in words if best["start"] <= a < best["end"])
+        pm, why = prior_mult(priors, said + " " + name.replace("_", " ").replace("-", " "))
+        best["score"] *= pm
+        if why:
+            best["prior"] = why
         best.update(source=name, tags=tags, peak=float((s + int(np.argmax(intensity[s:int(best['end'] * FPS)]))) / FPS))
         cands.append(best)
     return cands, meta
 
 
-def pick(cands: list[dict], top: int, per_source: int) -> list[dict]:
-    """Best first, no overlapping windows, at most per_source from one file."""
-    chosen, count = [], {}
-    for c in sorted(cands, key=lambda c: c["score"], reverse=True):
-        if count.get(c["source"], 0) >= per_source:
+def talk_candidates(name, sents, n, intensity, loud, vf, violent, replay, tags, priors, args) -> list[dict]:
+    """Transcript-first: every run of whole sentences that fits the length range is a candidate."""
+    pace = np.zeros(n)                                   # words per second around each analysis frame
+    for x in sents:
+        a, b = int(x["start"] * FPS), max(int(x["start"] * FPS) + 1, int(x["end"] * FPS))
+        pace[a:b] += x["n"] / max(x["end"] - x["start"], 0.3)
+    energy_curve = 0.5 * rank01(pace) + 0.5 * rank01(loud)
+    dead_thr = np.percentile(intensity, 25)
+    cands = []
+    for i, first in enumerate(sents):
+        prev_end = sents[i - 1]["end"] if i else 0.0
+        start = max(prev_end, first["start"] - 0.15, 0.0)
+        ls, lnotes = line_score(first["text"])
+        ss, snotes = standalone_score(first["text"])
+        for j in range(i, len(sents)):
+            last = sents[j]
+            nxt = sents[j + 1]["start"] if j + 1 < len(sents) else n / FPS
+            end = min(last["end"] + 0.25, nxt, n / FPS)
+            L = end - start
+            if L < args.min:
+                continue
+            if L > args.max:
+                break
+            s, e = int(start * FPS), min(n, max(int(end * FPS), int(start * FPS) + FPS))
+            if violent[s:e].any() and not args.keep_violence:
+                break
+            if j > i and sents[j]["start"] - sents[j - 1]["end"] > 4.0:
+                break                                    # a long silence inside = two different moments
+            win = intensity[s:e]
+            blocks = win[: (len(win) // FPS) * FPS].reshape(-1, FPS).mean(axis=1)
+            dead = float((blocks < dead_thr).mean()) if len(blocks) else 0.0
+            hook = float(intensity[s:s + int(HOOK_S * FPS)].mean())
+            retention = float(win.mean() * (1 - dead))
+            tail = win[int(len(win) * 0.6):]
+            payoff = float(min(1.0, tail.max() / (win.mean() + 1e-6) * 0.5))
+            loop = float(1 - 0.5 * np.abs(vf["hist"][s] - vf["hist"][e - 1]).sum())
+            en = energy_curve[s:e]
+            energy = float(0.6 * en.mean() + 0.4 * en[int(len(en) * 0.6):].max())
+            es, enotes = ending_score(last["text"], nxt - last["end"])
+            signals = 0.35 * hook + 0.35 * retention + 0.30 * payoff
+            parts = {"hook": hook, "retention": retention, "payoff": payoff, "loop": loop, "line": ls,
+                     "standalone": ss, "ending": es, "energy": energy}
+            score = (TALK_WEIGHTS["line"] * ls + TALK_WEIGHTS["standalone"] * ss + TALK_WEIGHTS["ending"] * es
+                     + TALK_WEIGHTS["energy"] * energy + TALK_WEIGHTS["signals"] * signals)
+            if replay is not None:
+                parts["replay"] = float(replay[s:e].mean())
+                score = 0.8 * score + 0.2 * parts["replay"]
+            lum, con = float(vf["luma"][s:e].mean()), float(vf["contrast"][s:e].mean())
+            vis = min(1.0, lum / DARK_LUMA) * min(1.0, con / FLAT_CONTRAST)
+            score *= 0.4 + 0.6 * vis
+            parts["visibility"] = round(vis, 3)
+            text = " ".join(x["text"] for x in sents[i:j + 1])
+            pm, why = prior_mult(priors, text + " " + name.replace("_", " ").replace("-", " "))
+            score *= pm * (1.05 if tags else 1.0)
+            c = {"start": round(start, 2), "end": round(end, 2), "score": score, "parts": parts, "dead": dead,
+                 "dark": lum < DARK_LUMA, "brightness": round(lum, 1), "colour": round(float(vf["sat"][s:e].mean()), 1),
+                 "violent": bool(violent[s:e].any()), "source": name, "tags": tags, "talk": True,
+                 "hook_line": first["text"], "last_line": last["text"], "text": text,
+                 "notes": lnotes + snotes + enotes,
+                 "energy_level": "high" if energy >= 0.66 else "calm" if energy < 0.45 else "medium",
+                 "peak": float((s + int(np.argmax(intensity[s:e]))) / FPS)}
+            if why:
+                c["prior"] = why
+            cands.append(c)
+    return cands
+
+
+def yield_cap(duration_s: float) -> int:
+    """How many strong clips a talking source of this length can honestly give."""
+    m = duration_s / 60
+    return 3 if m < 15 else 6 if m < 30 else 10 if m < 60 else 15
+
+
+def pick(cands: list[dict], top: int, per_source: int, metas: dict | None = None, floor: float = 0.0) -> list[dict]:
+    """Best first, no overlapping windows, at most per_source from one file. Talking sources also get: a cap
+    from the source's length, a score floor against padding, 20 s between picks, and a mix of energy levels."""
+    metas = metas or {}
+    best_of = {}
+    for c in cands:
+        best_of[c["source"]] = max(best_of.get(c["source"], 0.0), c["score"])
+    chosen, count, levels = [], {}, {}
+    pool = sorted(cands, key=lambda c: c["score"], reverse=True)
+    while pool and len(chosen) < top:
+        # each energy level already picked from this source makes another of the same level a little less wanted
+        c = max(pool, key=lambda c: c["score"] * (0.96 ** levels.get((c["source"], c.get("energy_level")), 0)
+                                                 if c.get("talk") else 1.0))
+        pool.remove(c)
+        talk = bool(c.get("talk"))
+        cap = yield_cap(metas.get(c["source"], {}).get("duration", 0)) if talk else per_source
+        if count.get(c["source"], 0) >= cap:
             continue
-        if any(o["source"] == c["source"] and min(o["end"], c["end"]) - max(o["start"], c["start"]) > 0
+        if talk and floor and c["score"] < floor * best_of[c["source"]]:
+            continue
+        apart = 20.0 if talk else 0.0
+        if any(o["source"] == c["source"] and min(o["end"], c["end"]) - max(o["start"], c["start"]) > -apart
                for o in chosen):
             continue
         chosen.append(c)
         count[c["source"]] = count.get(c["source"], 0) + 1
-        if len(chosen) >= top:
-            break
-    return chosen
+        if talk:
+            levels[(c["source"], c.get("energy_level"))] = levels.get((c["source"], c.get("energy_level")), 0) + 1
+    return sorted(chosen, key=lambda c: c["score"], reverse=True)
 
 
 def reasons(c: dict) -> list[str]:
     p, out = c["parts"], []
+    if c.get("talk"):
+        out.append(f'opens: "{c["hook_line"][:70]}"')
+        if p["line"] >= 0.75:
+            out.append("strong opening line")
+        if p["standalone"] >= 1.0 and p["ending"] >= 0.75:
+            out.append("stands alone, clean ending")
+        out += c.get("notes", [])
+        out.append(f'{c["energy_level"]} energy')
+        if c.get("prior"):
+            out.append("words from past winners: " + ", ".join(c["prior"]))
+        if c.get("dark"):
+            out.append(f"DARK (brightness {c['brightness']}/255): hard to see on a phone, brighten or skip")
+        if p.get("replay", 0) >= 0.6:
+            out.append("YouTube viewers replay this part")
+        return out
+    if c.get("prior"):
+        out.append("words from past winners: " + ", ".join(c["prior"]))
     if p["hook"] >= 0.65:
         out.append("strong opening (busy first 1.5 s)")
     elif p["hook"] < 0.45:
@@ -290,7 +534,7 @@ def reasons(c: dict) -> list[str]:
         out.append("end looks like the start (loops well)")
     if p.get("replay", 0) >= 0.6:
         out.append("YouTube viewers replay this part")
-    if c.get("hook_line"):
+    if c.get("hook_line") and not c.get("talk"):
         out.append(f'opening line: "{c["hook_line"][:60]}"')
     if c["tags"]:
         out.append("brand tagged the file: " + ", ".join(c["tags"]))
@@ -388,6 +632,9 @@ def main() -> None:
     ap.add_argument("--heatmap", default="")
     ap.add_argument("--keep-violence", action="store_true")
     ap.add_argument("--claude", action="store_true")
+    ap.add_argument("--talk", dest="talk", action="store_true", default=None)
+    ap.add_argument("--no-talk", dest="talk", action="store_false")
+    ap.add_argument("--floor", type=float, default=0.8)
     args = ap.parse_args(rest)
     if args.max > 180:
         sys.exit("--max over 180 s: Instagram does not recommend Reels over 3 minutes")
@@ -399,15 +646,20 @@ def main() -> None:
     if args.heatmap and len(names) != 1:
         sys.exit("--heatmap needs exactly one source (use --sources)")
 
+    priors = load_priors(root)
+    if priors:
+        print(f"using what worked on {priors.get('channel', 'this channel')}: {len(priors.get('win_terms', {}))} winning "
+              f"and {len(priors.get('lose_terms', {}))} flat word patterns (built {priors.get('built', '?')})", flush=True)
     all_cands, metas = [], {}
     for name in names:
         print(f"== {name}", flush=True)
-        cands, meta = score_source(name, src_dir / f"{name}.mp4", analysis, args, args.heatmap or None)
+        cands, meta = score_source(name, src_dir / f"{name}.mp4", analysis, args, args.heatmap or None, priors)
         metas[name] = meta
         all_cands += cands
-        print(f"   {meta['duration']:.0f}s, {meta['w']}x{meta['h']}, {len(cands)} candidate windows", flush=True)
+        print(f"   {meta['duration']:.0f}s, {meta['w']}x{meta['h']}, {len(cands)} candidate windows"
+              f"{' (transcript-first)' if meta.get('talk') else ''}", flush=True)
 
-    moments = pick(all_cands, args.top, args.per_source)
+    moments = pick(all_cands, args.top, args.per_source, metas, args.floor)
     for m in moments:
         meta = metas[m["source"]]
         m["flags"] = []
@@ -435,6 +687,7 @@ def main() -> None:
     for m in moments:
         m["score"] = round(m["score"], 3)
         m["parts"] = {k: round(v, 3) for k, v in m["parts"].items()}
+        m.pop("text", None)
     (analysis / "moments.json").write_text(json.dumps(moments, indent=1, ensure_ascii=False), encoding="utf-8")
 
     lines = ["| # | score | source | start-end | why | flags |", "|---|---|---|---|---|---|"]

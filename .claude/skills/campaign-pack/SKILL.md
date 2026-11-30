@@ -42,7 +42,7 @@ clips): keep `rules.json` and `brief\`, re-read the brief and campaign page for 
 Read `learn\<channel>\playbook.md`. If it's missing and the channel has 5+ posts, or it's older than 7 days,
 run the **channel-review** skill first. Then build this batch from it: about 70% of the clips follow "Do more",
 about 30% are the tests listed in the Editor's notes (one change each), and nothing under "Stop or change" is
-repeated unchanged. Give every clip in `edit.json` `"tags": {"format", "game", "footage", "test"}`. With no
+repeated unchanged. Give every clip in `edit.json` `"tags": {"format", "game", "footage", "angle", "test"}` (`angle` = what the clip is about in two or three words, from the playbook's list, e.g. "thing or place found", "streamer reaction", "challenge", so angles can be compared on real results; in a batch, don't make more than a third of the clips the same person with the same angle). With no
 playbook (new channel), work from the brief, the niche outliers and the default rules.
 Also read `learn\<channel>\hook_bank.md` (hook shapes winning in the niche right now: use the shape, our own
 words, and only what the brief's facts support) and follow every line under "Lessons so far" in the playbook.
@@ -77,6 +77,16 @@ campaign topic (last 14 days, min 10K views). Otherwise web search the campaign 
    default `--min 7 --max 15` for whole moments. It ranks hook, retention, payoff, visible change (before -> after)
    and loop, and down-ranks dark or flat windows (marked DARK). Add `--heatmap <url>` if the footage is on the
    brand's YouTube channel.
+   **Talking footage (streams, shows, podcasts): run `reels\transcribe.py <slug>` first.** With a transcript,
+   find_moments ranks from the words: it starts and ends on whole sentences, scores the opening line, whether the
+   moment makes sense to someone who never saw the stream, and whether it ends on a finished thought, and it lists
+   the problem when one fails ("opens on 'he'", "ends on a question: the answer is cut off"). Fix those by moving
+   the start or end to the sentence it names, or by a hook text that names the subject; never ship a clip that
+   needs the previous minute to make sense. A source gives what it honestly holds (about 3 clips under 15 min, 6
+   under 30, 10 under 60, 15 beyond) and anything well below that source's best is left out: a smaller strong
+   batch beats a padded one. Don't raise `--top` or lower `--floor` to hit a round number.
+   It also reads `learn\<channel>\priors.json` (what the wording audit found in this channel's winners) and
+   nudges matching moments up; the line "words from past winners" in `moments.md` shows where.
 3. **Look at the footage yourself; the scores only shortlist.** For every source you may use, make a timestamped
    sheet and open it:
    `ffmpeg -i <src> -vf "fps=1,scale=240:-1,drawtext=text='%{pts\:flt}':fontsize=20:fontcolor=yellow:box=1:boxcolor=black,tile=8x6" -frames:v 1 sheet.jpg`
@@ -155,14 +165,14 @@ When the footage is people talking, the clip is built from the **words**, not fr
 ## 6. Plan
 1. Write `plan\posts.json` (fields as in `campaigns\_template\plan\posts.json`):
    - Platforms: only those the campaign pays **and** the user posts to (Instagram; YouTube Shorts when paid).
-   - Times: the channel's `post_times_ist` in `channels.json` (default 20:30, then 23:00 IST). At most 3 posts a day
-     **per channel**, counting every other plan with the same `channel` in its `rules.json` and its organic posts, 120+ min apart. Best clips first; if there's a launch date, a countdown post the
+   - Times: the channel's `post_times_ist` in `channels.json` (default 20:30, then 23:00 IST). Keep posts
+     120+ min apart **per channel**, counting every other plan with the same `channel` in its `rules.json` and its organic posts. Best clips first; if there's a launch date, a countdown post the
      day before.
    - Caption: keyword-first fan line + a question or send/tag prompt, required tags, then disclosure and hashtags
      exactly as `rules.json` says. Own words; never copy other clippers. `yt_title` (4-6 words) for YouTube.
    - `pinned`, `audio` (from the music rule), `why` (outlier proof).
 2. **Organic posts are not part of this skill** (the `gamer-organic` skill makes them). But read any active
-   `campaigns\own_*\plan\posts.json` for the same dates, so the whole account stays at 3 posts a day or fewer,
+   `campaigns\own_*\plan\posts.json` for the same dates, so posts on the account stay
    120+ min apart. Never add a voice, mods or organic footage to campaign clips.
 3. `reels\check_plan.py <slug>`; fix every FAIL and clear violent-wording WARNs, re-run until it passes. It writes
    `schedule.csv` and `schedule.ics`.

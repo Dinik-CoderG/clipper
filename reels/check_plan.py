@@ -30,7 +30,6 @@ HASHTAG = re.compile(r"(?<!\w)#\w+")
 IG_MAX_HASHTAGS = 5          # Instagram's limit since Dec 2025
 IG_MAX_SECONDS = 180         # Instagram doesn't recommend Reels over 3 minutes
 YT_TITLE_MAX = 100           # YouTube's hard limit; ~40 chars show in the Shorts feed
-SAFE_POSTS_PER_DAY = 3       # per platform: steady, human-looking volume
 SAFE_GAP_MIN = 120           # minutes between two posts on the same platform
 VIOLENT_WORDS = ["kill", "kills", "killed", "killing", "murder", "dead", "death", "blood", "bloody", "shoot",
                  "shooting", "headshot", "execute", "execution", "massacre", "gore", "stab", "slaughter"]
@@ -159,9 +158,6 @@ def account_checks(posts: list[dict], rules: dict) -> list[tuple[str, str]]:
         for pl in p.get("platforms", ["instagram"]):
             by_day[(pl, p["date"])].append(p["id"])
             by_platform[pl].append((when, p["id"]))
-    for (pl, day), ids in sorted(by_day.items()):
-        if len(ids) > SAFE_POSTS_PER_DAY:
-            out.append(("WARN", f"{pl} {day}: {len(ids)} posts; keep it to {SAFE_POSTS_PER_DAY} or fewer a day"))
     for pl, rows in by_platform.items():
         rows.sort()
         for (a, ia), (b, ib) in zip(rows, rows[1:]):

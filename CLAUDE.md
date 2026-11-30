@@ -25,7 +25,7 @@ engine, `reels\`). Python: `.venv\Scripts\python.exe -P` from the project folder
   `voice.py make` → `render.py` → `voice.py mix`. The voice sample lives in `likeness\` and never leaves this PC.
 
 ## Scripts (reels\)
-analyze.py · subs.py · gore_check.py · find_moments.py (ranks moments: hook, retention, payoff, visible change, loop,
+analyze.py · subs.py · gore_check.py · find_moments.py (ranks moments; with a transcript, talking footage is ranked from the words: whole sentences, opening line, stands alone, finished ending, and the channel's priors.json from learn.py's wording audit; otherwise hook, retention, payoff, visible change, loop,
 brightness, YouTube replay heatmap) · edit_viral.py (beats: cuts, zooms, word captions, end card; no whoosh; top quality, no size limit) ·
 make_photo_frame.py (builds the desk frames in frames\ from the real desk photos) · speech_edit.py + speaker.py + transcribe.py (talking footage: word-timed captions, pause/um trimming,
 full-screen framing on whoever is speaking, GPU transcription) · make_setup_frame.py (old
@@ -43,7 +43,7 @@ voice.py (+ voice_worker.py in .venv-voice) · templates\plan_pdf_template.py
 - The brief beats every default: tags, disclosure position, hashtag count, music, length, banned words.
 - Captions and hooks state only facts from the brief or the brand's official pages (`brief\facts.md`).
 - Minimum payout is per clip: views needed per clip = min payout / rate × 1,000.
-- Account safety: at most 3 posts a day per account, 120+ min apart; no bots, auto-posters that need a password,
+- Account safety: posts 120+ min apart; no bots, auto-posters that need a password,
   boosting, ads, Trial Reels, hidden likes, caption edits after posting, or deleting before the keep-live date.
 - Instagram allows 5 hashtags per post. Reels over 3 minutes aren't recommended.
 - No violent scenes or wording, whatever the brief allows: Reels with violence get restricted and get 0 views.

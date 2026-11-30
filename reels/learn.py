@@ -22,14 +22,27 @@ present, else by date (+-1 day) and the start of the caption. The clip's edit.js
 length, beats, cuts per 10 s, layout, frame, hook pattern and length, labels, captions, plus any "tags" the
 skills wrote on the clip (game, format, footage type, what was being tested).
 
+A flat plan file campaigns\*.csv (columns date or date_ist, time or time_ist, clip, caption) is read too, for
+batches planned across several folders. A clip with no beats in edit.json gets its length from clips\<id>.mp4.
+Posts that still match nothing are listed in the playbook: fix them (caption or date in the plan), because an
+unmatched post teaches nothing about the edit.
+
+Wording audit: the exact words of each post's hook and first caption line, winners (2x usual or more, 300+
+views) against the rest. Words and word pairs that keep turning up in winners, and ones that only turn up in
+posts that stayed flat, go into the playbook. The stronger ones (4+ posts for a winning word, 8+ for a flat
+one) also go into learn\<channel>\priors.json, which find_moments.py reads to nudge its ranking. 3 posts is
+the minimum to list a word; under 4 it is marked as a test, not a rule.
+
 The playbook never treats a handful of posts as proof: groups with fewer than 4 posts are listed as "too few
 to tell", 4-7 as "early signal", 8+ as "solid".
 """
 from __future__ import annotations
 
+import csv
 import json
 import re
 import statistics as st
+import subprocess
 import sys
 from datetime import datetime, timedelta
 from pathlib import Path
@@ -75,9 +88,68 @@ def bucket_len(s):
     return "under 10 s" if s < 10 else "10-15 s" if s < 15 else "15-25 s" if s < 25 else "25-40 s" if s < 40 else "40 s+"
 
 
+def probe_len(p: Path):
+    try:
+        out = subprocess.run(["ffprobe", "-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0", str(p)],
+                             capture_output=True, text=True, timeout=20).stdout.strip()
+        return round(float(out), 1)
+    except Exception:  # noqa: BLE001
+        return None
+
+
+STOP = set("""a an the and or but so of to in on at for with from by is are was were be been it its this that these
+those he she they we you i his her their our your my me him them as if then than not no yes do does did has have had
+will would can could just really very too also all any some out up off over into about after before when while what
+who how why where which there here s t re ve ll d m ad gaming watch""".split())
+
+
+def wording(text: str) -> set[str]:
+    """Words, word pairs and the opening two words of a hook or caption line (handles, hashtags, emoji dropped)."""
+    line = re.sub(r"https?://\S+|[@#]\w[\w.]*", " ", (text or "").split("\n")[0].lower())
+    w = [re.sub(r"'s?$", "", x) for x in re.findall(r"[a-z0-9$][a-z0-9$']*", line.replace("\u2019", "'"))]
+    out = {x for x in w if x not in STOP and len(x) >= 3}
+    out |= {f"{a} {b}" for a, b in zip(w, w[1:]) if not (a in STOP and b in STOP)}
+    if len(w) >= 2:
+        out.add(f"opens: {w[0]} {w[1]}")
+    return out
+
+
+def word_audit(posts: list[dict]) -> dict:
+    judged = [p for p in posts if p.get("x_usual") is not None and (p.get("age_days") is None or p["age_days"] >= 2)]
+    wins = [p for p in judged if p["x_usual"] >= 2 and (p["views"] or 0) >= 300]
+    base = len(wins) / len(judged) if judged else 0
+    seen: dict[str, list] = {}
+    for p in judged:
+        for term in wording(p.get("hook", "")) | wording(p.get("caption", "")):
+            seen.setdefault(term, []).append(p)
+    rows = [{"term": k, "n": len(ps), "wins": sum(p in wins for p in ps),
+             "x_usual": med([p["x_usual"] for p in ps])} for k, ps in seen.items() if len(ps) >= 3]
+    for r in rows:
+        r["rate"] = round(r["wins"] / r["n"], 2)
+        r["confidence"] = "solid" if r["n"] >= 8 else "early signal" if r["n"] >= 4 else "test"
+
+    def trim(rs):                         # drop a single word when a pair holding it says the same thing
+        keep = []
+        for r in rs:
+            if any(o is not r and r["term"] in o["term"].split() and (o["n"], o["wins"]) == (r["n"], r["wins"])
+                   for o in rs):
+                continue
+            if r["term"].startswith("opens: ") and any(o["term"] == r["term"][7:] and o["n"] == r["n"] for o in rs):
+                continue
+            keep.append(r)
+        return keep[:15]
+    win = trim(sorted([r for r in rows if r["wins"] >= 2 and r["rate"] >= max(2 * base, 0.4)],
+                      key=lambda r: (-r["rate"], -r["n"])))
+    # a word in a third of all posts is the topic (the game's name), not a wording choice: leave it out
+    flat = trim(sorted([r for r in rows if r["wins"] == 0 and 5 <= r["n"] <= len(judged) / 3
+                        and not any(x in STOP for x in r["term"].replace("opens: ", "").split())], key=lambda r: -r["n"])) \
+        if len(judged) >= 15 and base >= 0.08 else []
+    return {"judged": len(judged), "winners": len(wins), "base_rate": round(base, 2), "win": win, "flat": flat}
+
+
 def clip_features(channel: str) -> list[dict]:
     """Every planned post of this channel with the features of its clip."""
-    out = []
+    out, index = [], {}
     for folder in sorted((ROOT / "campaigns").iterdir()):
         if not folder.is_dir() or folder.name.startswith("_"):
             continue
@@ -96,6 +168,8 @@ def clip_features(channel: str) -> list[dict]:
             e = edits.get(cid, {})
             beats = e.get("beats", [])
             length = sum((b["end"] - b["start"]) / max(0.5, min(2.0, b.get("speed", 1.0))) for b in beats) or None
+            if not length and cid and (folder / "clips" / f"{cid}.mp4").exists():
+                length = probe_len(folder / "clips" / f"{cid}.mp4")
             f = {"campaign": folder.name, "organic": bool(post.get("organic")) or folder.name.startswith("own_"),
                  "clip": cid, "date": post.get("date"), "time": post.get("time"), "caption": post.get("caption", ""),
                  "hook": e.get("hook") or post.get("hook", ""), "length_s": round(length, 1) if length else None,
@@ -107,6 +181,37 @@ def clip_features(channel: str) -> list[dict]:
                  "score": (scores.get(cid) or {}).get("score"),
                  "urls": {pl: (sched.get((post.get("id"), pl)) or {}).get("url") for pl in post.get("platforms", [])}}
             out.append(f)
+            index[cid] = f
+        for cid, e in edits.items():          # clips with no post in this folder's plan: reachable from a flat plan
+            if cid not in index:
+                beats = e.get("beats", [])
+                length = sum((b["end"] - b["start"]) / max(0.5, min(2.0, b.get("speed", 1.0))) for b in beats) or None
+                if not length and (folder / "clips" / f"{cid}.mp4").exists():
+                    length = probe_len(folder / "clips" / f"{cid}.mp4")
+                index[cid] = {"campaign": folder.name, "organic": folder.name.startswith("own_"), "clip": cid,
+                              "date": None, "time": None, "caption": "", "hook": e.get("hook", ""),
+                              "length_s": round(length, 1) if length else None, "beats": len(beats) or None,
+                              "cuts_per_10s": round((len(beats) - 1) / length * 10, 1) if length and beats else None,
+                              "layout": e.get("layout"), "frame": e.get("frame"),
+                              "labels": any(b.get("label") for b in beats), "captions": any(b.get("text") for b in beats),
+                              "tags": e.get("tags") or {}, "views_to_get_paid": need,
+                              "score": (scores.get(cid) or {}).get("score"), "urls": {}}
+    have = {(f["clip"], f["date"]) for f in out}
+    for plan in sorted((ROOT / "campaigns").glob("*.csv")):
+        try:
+            rows = list(csv.DictReader(plan.open(encoding="utf-8-sig", newline="")))
+        except Exception:  # noqa: BLE001
+            continue
+        for r in rows:
+            cid, date = (r.get("clip") or "").strip(), (r.get("date_ist") or r.get("date") or "").strip()
+            if cid not in index or (cid, date) in have or not r.get("caption"):
+                continue
+            f = {**index[cid], "date": date, "time": (r.get("time_ist") or r.get("time") or "").strip(),
+                 "caption": r["caption"]}
+            if (r.get("type") or "").strip().lower() in ("organic", "campaign"):
+                f["organic"] = r["type"].strip().lower() == "organic"
+            out.append(f)
+            have.add((cid, date))
     return out
 
 
@@ -126,7 +231,19 @@ def match(row: dict, feats: list[dict]):
             continue
         if abs(d - when) <= timedelta(days=1) and cap and (cap[:25] == norm(f["caption"])[:25]):
             return f
-    return None
+    a = set(cap.split()[:7])                  # same day, most of the opening words shared (an emoji or tag moved)
+    best, score = None, 0.0
+    for f in feats:
+        try:
+            d = datetime.strptime(f["date"], "%Y-%m-%d")
+        except Exception:  # noqa: BLE001
+            continue
+        b = set(norm(f["caption"]).split()[:7])
+        if abs(d - when) <= timedelta(days=1) and len(a) >= 3 and b:
+            j = len(a & b) / len(a | b)
+            if j > score:
+                best, score = f, j
+    return best if score >= 0.7 else None
 
 
 def cmd_add(channel: str, pulled: Path) -> None:
@@ -168,6 +285,8 @@ def cmd_build(channel: str) -> None:
             pass
         need = (f.get("views_to_get_paid") or {}).get(r.get("platform"))
         p = {"url": r.get("url"), "platform": r.get("platform"), "posted_at": r.get("posted_at"), "views": views,
+             "caption": (r.get("caption") or "").split("\n")[0], "avg_watch_s": r.get("avg_watch_s"),
+             "length_s": length,
              "watch_pct": r.get("watch_pct") or (round(100 * r["avg_watch_s"] / length, 1)
                                                  if r.get("avg_watch_s") and length else None),
              "shares_per_1k": round(1000 * r["shares"] / views, 1) if views and r.get("shares") is not None else None,
@@ -213,6 +332,10 @@ def cmd_build(channel: str) -> None:
             elif p["x_usual"] <= 0.4:
                 p["verdict"] = "flop"
                 flops.append(p)
+
+    audit = word_audit(posts)
+    held = sorted([p for p in posts if p["watch_pct"] is not None], key=lambda p: -p["watch_pct"])
+    unmatched = [p for p in posts if not p["matched"]]
 
     groups = {}
     for p in posts:
@@ -264,6 +387,23 @@ def cmd_build(channel: str) -> None:
         f = p["f"]
         L.append(f"- {p['x_usual']:g}x ({p['views']:,} views): \"{p['hook'][:70]}\" · {f.get('hook pattern')} · "
                  f"{f.get('length') or '?'} · {f.get('cuts') or '?'}")
+    L += ["", "## Where viewers stay and leave (average play time against clip length)"]
+    if len(held) >= 4:
+        L += [f"- held longest: {p['watch_pct']:g}% of {fmt(p['length_s'], ' s')} (\"{p['hook'][:60]}\", {p['views']:,} views)" for p in held[:3]]
+        L += [f"- lost fastest: {p['watch_pct']:g}% of {fmt(p['length_s'], ' s')} (\"{p['hook'][:60]}\", {p['views']:,} views)" for p in held[-3:][::-1]]
+    else:
+        L.append(f"- only {len(held)} posts have both a clip length and an average play time: nothing to compare yet")
+    L += ["", "## Wording audit (exact words in the hook and first caption line)",
+          f"{audit['winners']} winners (2x usual or more, 300+ views) among {audit['judged']} judged posts. "
+          "\"test\" = 3 posts only: try it again before believing it.",
+          "", "Words that keep turning up in winners:"]
+    L += [f"- **{r['term']}**: {r['wins']} of {r['n']} posts won ({r['confidence']})" for r in audit["win"]] or ["- nothing repeats yet"]
+    L += ["", "Words that only turn up in posts that stayed flat:"]
+    L += [f"- {r['term']}: 0 of {r['n']} posts won ({r['confidence']})" for r in audit["flat"]] or \
+         ["- not enough posts or winners to say (needs 15 judged posts)"]
+    if unmatched:
+        L += ["", f"## Not matched to a clip ({len(unmatched)}): no edit recipe, so nothing learned about the edit",
+              *[f"- {p['posted_at']}: \"{p['hook'][:70]}\"" for p in unmatched[:20]]]
     L += ["", "## Hits to remake (3 new hooks each)"]
     L += [f"- {p['x_usual']:g}x ({p['views']:,} views): \"{p['hook'][:70]}\" · {p['url']}"
           f"{'' if p['url'] in learned else ' · LESSON NOT WRITTEN YET'}" for p in hits] or \
@@ -285,8 +425,13 @@ def cmd_build(channel: str) -> None:
     (folder / "playbook.json").write_text(json.dumps({"built": datetime.now().isoformat(timespec="minutes"),
                                                       "posts": posts, "groups": table, "keep": keep, "drop": drop,
                                                       "hits": [p["url"] for p in hits], "flops": [p["url"] for p in flops],
-                                                      "lessons": lessons},
+                                                      "lessons": lessons, "wording": audit},
                                                      indent=1, ensure_ascii=False, default=str), encoding="utf-8")
+    (folder / "priors.json").write_text(json.dumps(
+        {"channel": channel, "built": datetime.now().strftime("%Y-%m-%d"), "posts": audit["judged"],
+         "win_terms": {r["term"]: r["rate"] for r in audit["win"] if not r["term"].startswith("opens: ") and r["n"] >= 4},
+         "lose_terms": {r["term"]: 0 for r in audit["flat"] if not r["term"].startswith("opens: ") and r["n"] >= 8}},
+        indent=1, ensure_ascii=False), encoding="utf-8")
     print("\n".join(L))
 
 

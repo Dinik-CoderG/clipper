@@ -56,6 +56,13 @@ own words. Never copy a line, a caption, an edit or footage from a watched accou
 clip recipe (`edit.json`, `plan\posts.json`, `scheduled.json`) and compares groups: hook pattern and length, clip
 length, cut speed, layout and frame, labels and captions, post hour, platform, campaign vs organic, and any
 `tags` the skills wrote on the clip. Groups under 4 posts are "too few to tell", 4-7 "early signal", 8+ "solid".
+It also writes:
+- **Where viewers stay and leave**: average play time against each clip's real length. This needs every post
+  matched to its clip, so if the playbook lists posts under "Not matched to a clip", fix the cause first (the
+  plan's caption or date differs from what was posted, or the campaign's `rules.json` names another channel) and
+  build again. An unmatched post teaches nothing about the edit.
+- **Wording audit**: the exact words and word pairs in each hook and first caption line, winners (2x usual, 300+
+  views) against the rest, and `learn\<channel>\priors.json`, which `find_moments.py` reads on the next batch.
 
 ## 4. Read it like an editor, then add your notes
 The script only counts. You add judgement, in a section `## Editor's notes (<date>)` appended to `playbook.md`:
@@ -66,6 +73,10 @@ The script only counts. You add judgement, in a section `## Editor's notes (<dat
 - Compare with the niche: one `vidiq_instagram_tiktok_outlier_search` for the channel's niche if credits allow,
   otherwise the channel's reference accounts. What do current outliers do that this channel hasn't tried?
 - Campaign money: which campaigns' clips reached the payout line, which never did, and why.
+- Read the wording audit and say in one or two sentences what the winning words have in common that the flat
+  ones don't: the verb, who or what the sentence is about (a thing or place vs a person's reaction), a number, a
+  question. Name 3-6 `angle` values for this channel from that, and list them so the next batch tags every clip
+  with one. Words with only 3 posts are tests: put them in the test list, don't state them as rules.
 - Write **3 to 5 concrete tests for the next batch**, each changing one thing ("same format as <best clip>, hook
   pattern pov instead of statement"). Keep earlier notes; mark tests that were run with their result.
 - Fewer than 10 posts: say plainly that these are hints. Never present a pattern from 2-3 posts as a rule.
