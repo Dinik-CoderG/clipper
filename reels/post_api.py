@@ -21,7 +21,10 @@ post already logged in scheduled.json.
 
 Keys (environment variables, or lines in C:\Clipper\.env which this script reads itself; they are never printed).
 <CH> = the channel id from channels.json in capitals with _ for other characters (my.channel -> MY_CHANNEL):
-  IG_TOKEN__<CH>            Instagram: access token from your own Meta app (Facebook login, with a linked Page)
+  IG_TOKEN__<CH>            Instagram: access token from your own Meta app (Facebook login, with a linked Page).
+                            In a cloud environment set it to the word proxy and store the token as a network secret
+                            (setup\CLOUD_POSTING.md); IG_TOKEN_EXPIRES__<CH>=YYYY-MM-DD then notes when it ends
+  IG_USER_ID__<CH>          the account's Instagram ID (not a secret): skips looking it up through the Page
   YT_CLIENT_ID, YT_CLIENT_SECRET   YouTube: your own Google Cloud OAuth client (Desktop app)
   YT_REFRESH_TOKEN__<CH>    written by `yt-auth`
 Setup steps: setup\API_POSTING.md.
@@ -188,36 +191,61 @@ def plan(folder: Path) -> list[dict]:
 
 # ---------------- Instagram
 
+PROXY = "proxy"     # IG_TOKEN__<CH>=proxy: the token is a network secret of the cloud environment. The agent proxy adds
+                    # it to requests for graph.facebook.com (Bearer) and rupload.facebook.com (OAuth); this script never has it.
+
+
+def tk(tok: str, **kw) -> dict:
+    """Request fields plus the token, or without it when the proxy adds it."""
+    return kw if tok == PROXY else {**kw, "access_token": tok}
+
 def ig_account(channel: str, chan: dict) -> tuple[str, str]:
     tok = secret("IG_TOKEN", channel)
     if not tok:
         raise ApiError(f"no IG_TOKEN__{ch_key(channel)} set (setup\\API_POSTING.md)")
     want = (chan.get("instagram") or "").lower()
-    j, _ = http("GET", f"{GRAPH}/{VER}/me/accounts", params={"fields": "name,instagram_business_account{id,username}", "access_token": tok})
-    found = [(a["instagram_business_account"]["id"], a["instagram_business_account"].get("username", "")) for a in j.get("data", [])
+    fixed = secret("IG_USER_ID", channel)
+    if fixed:                       # the account's Instagram ID given directly (Business Suite shows it): no Page lookup
+        j, _ = http("GET", f"{GRAPH}/{VER}/{fixed}", params=tk(tok, fields="username"))
+        if (j.get("username") or "").lower() != want:
+            raise ApiError(f"IG_USER_ID__{ch_key(channel)} is @{j.get('username')}, not @{want}")
+        return tok, fixed
+    j, _ = http("GET", f"{GRAPH}/{VER}/me/accounts", params=tk(tok, fields="name,instagram_business_account{id,username}"))
+    pages = j.get("data", [])
+    found = [(a["instagram_business_account"]["id"], a["instagram_business_account"].get("username", "")) for a in pages
              if a.get("instagram_business_account")]
     for uid, name in found:
         if name.lower() == want:
             return tok, uid
-    raise ApiError(f"this token doesn't reach @{want}: it sees " + (", ".join("@" + n for _, n in found) or "no Instagram account")
-                   + ". The account must be professional, linked to a Facebook Page, and picked when the token was made")
+    if not pages:
+        why = ("it sees no Facebook Page at all. Either the Page wasn't ticked in the Facebook window when the token was made, or "
+               "the Page belongs to a business portfolio and the token lacks the business_management permission. Make a new "
+               "token with business_management added and tick the Page and the Instagram account; or add the line "
+               f"IG_USER_ID__{ch_key(channel)}=<the account's ID shown in Business Suite > Settings > Instagram accounts> to .env")
+    elif not found:
+        why = ("it sees the Page(s) " + ", ".join(p.get("name", "?") for p in pages) + " but no Instagram account on them: link "
+               "the Instagram account to the Page, and tick the Instagram account when making the token")
+    else:
+        why = "it sees " + ", ".join("@" + n for _, n in found)
+    raise ApiError(f"this token doesn't reach @{want}: {why}")
 
 
 def ig_post(it: dict) -> dict:
     p, clip = it["post"], it["clip"]
     tok, uid = ig_account(it["channel"], it["chan"])
-    form = {"media_type": "REELS", "upload_type": "resumable", "caption": p.get("caption", ""), "access_token": tok}
+    form = tk(tok, media_type="REELS", upload_type="resumable", caption=p.get("caption", ""))
     if p.get("ai_voice") or p.get("ai_generated"):
         form["is_ai_generated"] = "true"
     c, _ = http("POST", f"{GRAPH}/{VER}/{uid}/media", form=form)
     cid = c["id"]
     size = clip.stat().st_size
     up, _ = http("POST", c.get("uri") or f"{RUPLOAD}/ig-api-upload/{VER}/{cid}", body=clip.read_bytes(), timeout=1800,
-                 headers={"Authorization": f"OAuth {tok}", "offset": "0", "file_size": str(size), "Content-Type": "application/octet-stream"})
+                 headers={**({} if tok == PROXY else {"Authorization": f"OAuth {tok}"}), "offset": "0", "file_size": str(size),
+                          "Content-Type": "application/octet-stream"})
     if not up.get("success"):
         raise ApiError(f"upload not accepted: {str(up)[:200]}")
     for _ in range(40):                                     # Meta: check about once a minute, 5 minutes at most
-        s, _ = http("GET", f"{GRAPH}/{VER}/{cid}", params={"fields": "status_code,status", "access_token": tok})
+        s, _ = http("GET", f"{GRAPH}/{VER}/{cid}", params=tk(tok, fields="status_code,status"))
         if s.get("status_code") == "FINISHED":
             break
         if s.get("status_code") in ("ERROR", "EXPIRED"):
@@ -226,8 +254,8 @@ def ig_post(it: dict) -> dict:
     else:
         raise ApiError("Instagram was still processing the video after 10 minutes; nothing was published")
     log_set(it["folder"], p["id"], "instagram", status="publishing", date=p["date"], time_ist=p["time"], file=p["file"])
-    m, _ = http("POST", f"{GRAPH}/{VER}/{uid}/media_publish", form={"creation_id": cid, "access_token": tok})
-    link, _ = http("GET", f"{GRAPH}/{VER}/{m['id']}", params={"fields": "permalink", "access_token": tok})
+    m, _ = http("POST", f"{GRAPH}/{VER}/{uid}/media_publish", form=tk(tok, creation_id=cid))
+    link, _ = http("GET", f"{GRAPH}/{VER}/{m['id']}", params=tk(tok, fields="permalink"))
     return {"status": "posted", "media_id": m["id"], "url": link.get("permalink"), "at": datetime.now(IST).isoformat(timespec="minutes")}
 
 
@@ -325,11 +353,19 @@ def cmd_check(only: str | None) -> int:
         if chan.get("instagram"):
             try:
                 tok, uid = ig_account(cid, chan)
-                q, _ = http("GET", f"{GRAPH}/{VER}/{uid}/content_publishing_limit", params={"fields": "quota_usage,config", "access_token": tok})
+                q, _ = http("GET", f"{GRAPH}/{VER}/{uid}/content_publishing_limit", params=tk(tok, fields="quota_usage,config"))
                 d = (q.get("data") or [{}])[0]
-                dbg, _ = http("GET", f"{GRAPH}/{VER}/debug_token", params={"input_token": tok, "access_token": tok})
-                exp = (dbg.get("data") or {}).get("expires_at")
-                left = "never expires" if not exp else f"expires in {max(0, int((exp - time.time()) / 86400))} days"
+                if tok == PROXY:        # the token isn't here to inspect: the end date is a plain note in the environment
+                    note = secret("IG_TOKEN_EXPIRES", cid)
+                    try:
+                        exp = datetime.strptime(note, "%Y-%m-%d").timestamp() if note else None
+                    except ValueError:
+                        exp = None
+                    left = "kept as a network secret" + (f", ends {note}" if exp else f" (no IG_TOKEN_EXPIRES__{ch_key(cid)} date set)")
+                else:
+                    dbg, _ = http("GET", f"{GRAPH}/{VER}/debug_token", params={"input_token": tok, "access_token": tok})
+                    exp = (dbg.get("data") or {}).get("expires_at")
+                    left = "never expires" if not exp else f"expires in {max(0, int((exp - time.time()) / 86400))} days"
                 print(f"   instagram @{chan['instagram']}: OK · API posts used in the last 24 h: {d.get('quota_usage', '?')} of "
                       f"{(d.get('config') or {}).get('quota_total', '?')} · token {left}")
                 if exp and exp - time.time() < 7 * 86400:
