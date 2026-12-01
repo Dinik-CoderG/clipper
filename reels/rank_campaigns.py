@@ -42,6 +42,8 @@ def score(c: dict, ch: dict) -> dict:
     shared = [p for p in (c.get("platforms") or {}) if p in ch["platforms"]]
     if not shared:
         out["blockers"].append("pays none of this channel's platforms")
+    if req.get("app_sound"):
+        out["blockers"].append("needs the app's own sound on the post, which API posting can't attach")
     skip = [s.lower() for s in ch.get("skip_campaigns", [])]
     if any(s in (c.get("name") or "").lower() for s in skip) or (c.get("local") or {}).get("status") == "dropped":
         out["blockers"].append("dropped by the user: never suggest")
