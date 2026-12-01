@@ -270,7 +270,7 @@ def yt_post(it: dict) -> dict:
 
 
 def yt_auth(channel: str) -> None:
-    import http.server
+    from http.server import BaseHTTPRequestHandler, HTTPServer    # not 'import http.server': that hides http() above
     import secrets as pysecrets
     import webbrowser
     cid, cs = secret("YT_CLIENT_ID"), secret("YT_CLIENT_SECRET")
@@ -278,7 +278,7 @@ def yt_auth(channel: str) -> None:
         sys.exit("set YT_CLIENT_ID and YT_CLIENT_SECRET first (setup\\API_POSTING.md)")
     got, state = {}, pysecrets.token_urlsafe(16)
 
-    class H(http.server.BaseHTTPRequestHandler):
+    class H(BaseHTTPRequestHandler):
         def log_message(self, *a):
             pass
 
@@ -290,7 +290,7 @@ def yt_auth(channel: str) -> None:
             self.send_header("Content-Type", "text/html; charset=utf-8")
             self.end_headers()
             self.wfile.write(b"<p>Done. You can close this tab and go back to Clipper.</p>")
-    srv = http.server.HTTPServer(("127.0.0.1", 0), H)
+    srv = HTTPServer(("127.0.0.1", 0), H)
     redirect = f"http://127.0.0.1:{srv.server_port}"
     url = G_AUTH + "?" + urllib.parse.urlencode({
         "client_id": cid, "redirect_uri": redirect, "response_type": "code", "access_type": "offline", "prompt": "consent",
