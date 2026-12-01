@@ -19,6 +19,7 @@ clips_spec.json:
  "cta": ["Full episode on *Example Show*"], "cta_secs": 2.0,
  "layout": "speaker",                     # default; "wide"/"full"/"setup" also work
  "focus": [0.83, 0.36], "lock": false,    # optional: where the main speaker sits; lock = never switch person
+ "bounds": [0.68, 1.0],                   # optional, grid recordings: the speaker's tile (left, right, 0-1 of width)
  "cam": [0, 0.33, 0.2, 0.2], "hook_y": 640, # layout "stack": facecam rect + hook position (also per clip)
  "logo": {"path": "brief/logo.png"},      # optional required logo (also per clip)
  # each clip may also set its own "source" (window file) when the clips come from different files
@@ -167,6 +168,8 @@ def main():
     layout = spec.get("layout", "speaker")
     zooms = spec.get("zooms") or ZOOMS.get(layout, ZOOMS["speaker"])
     base = {}
+    if spec.get("bounds"):     # grid recording: the speaker's tile, [left, right] as 0-1 of the width
+        base["bounds"] = spec["bounds"]
     if spec.get("focus"):
         base["focus"] = spec["focus"]
         if spec.get("lock"):

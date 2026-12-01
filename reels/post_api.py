@@ -3,7 +3,8 @@ r"""Post approved clips through the platforms' official APIs: Instagram Reels (M
 
 usage: post_api.py check [channel]          are the keys there, do they work, how much posting quota is left
        post_api.py yt-auth <channel>        one-time Google sign-in for a YouTube channel (you approve in the browser)
-       post_api.py approve <campaign>       record the user's yes for this plan's posts (ONLY after they said yes)
+       post_api.py approve <campaign> [post id ...]   record the user's yes: the named posts, or the whole plan
+                                            (ONLY after they said yes to exactly those)
        post_api.py status                   every approved post: waiting, due, posted, missed, blocked
        post_api.py run [--dry] [--grace 45] post what is due now; upload YouTube posts with their scheduled time
        post_api.py post <campaign> <post id> <instagram|youtube>    one approved post right now
@@ -270,7 +271,7 @@ def yt_post(it: dict) -> dict:
 
 
 def yt_auth(channel: str) -> None:
-    import http.server
+    from http.server import BaseHTTPRequestHandler, HTTPServer    # not 'import http.server': that hides http() above
     import secrets as pysecrets
     import webbrowser
     cid, cs = secret("YT_CLIENT_ID"), secret("YT_CLIENT_SECRET")
@@ -278,7 +279,7 @@ def yt_auth(channel: str) -> None:
         sys.exit("set YT_CLIENT_ID and YT_CLIENT_SECRET first (setup\\API_POSTING.md)")
     got, state = {}, pysecrets.token_urlsafe(16)
 
-    class H(http.server.BaseHTTPRequestHandler):
+    class H(BaseHTTPRequestHandler):
         def log_message(self, *a):
             pass
 
@@ -290,7 +291,7 @@ def yt_auth(channel: str) -> None:
             self.send_header("Content-Type", "text/html; charset=utf-8")
             self.end_headers()
             self.wfile.write(b"<p>Done. You can close this tab and go back to Clipper.</p>")
-    srv = http.server.HTTPServer(("127.0.0.1", 0), H)
+    srv = HTTPServer(("127.0.0.1", 0), H)
     redirect = f"http://127.0.0.1:{srv.server_port}"
     url = G_AUTH + "?" + urllib.parse.urlencode({
         "client_id": cid, "redirect_uri": redirect, "response_type": "code", "access_type": "offline", "prompt": "consent",
@@ -350,12 +351,22 @@ def cmd_check(only: str | None) -> int:
     return 1 if bad else 0
 
 
-def cmd_approve(folder: Path) -> None:
-    items = [it for it in plan(folder)]
-    posts = {it["key"]: post_hash(it["post"], it["platform"]) for it in items if it["state"] not in ("posted", "scheduled")}
-    (folder / "plan" / "approved.json").write_text(json.dumps({"approved_at": datetime.now(IST).isoformat(timespec="minutes"), "posts": posts},
-                                                              indent=1), encoding="utf-8")
-    print(f"approved {len(posts)} post(s) of {folder.name} exactly as planned now; any change to a caption, file or time needs a new yes")
+def cmd_approve(folder: Path, only: list[str] | None = None) -> None:
+    """Record the yes. With post ids, only those posts are approved (earlier approvals stay); without, the whole plan."""
+    items = [it for it in plan(folder) if it["state"] not in ("posted", "scheduled")]
+    f = folder / "plan" / "approved.json"
+    posts = {}
+    if only:
+        known = {it["post"]["id"] for it in items}
+        missing = [i for i in only if i not in known]
+        if missing:
+            sys.exit(f"no unposted post with id {', '.join(missing)} in {folder.name}: nothing approved")
+        posts = dict(load(f, {}).get("posts", {}))
+        items = [it for it in items if it["post"]["id"] in only]
+    posts.update({it["key"]: post_hash(it["post"], it["platform"]) for it in items})
+    f.write_text(json.dumps({"approved_at": datetime.now(IST).isoformat(timespec="minutes"), "posts": posts}, indent=1), encoding="utf-8")
+    print(f"approved {len(items)} post(s) of {folder.name} ({', '.join(sorted(it['key'] for it in items))}) exactly as planned now; "
+          "any change to a caption, file or time needs a new yes")
 
 
 def show(it: dict) -> str:
@@ -414,7 +425,7 @@ def main() -> int:
         yt_auth(a[1])
         return 0
     if a[0] == "approve" and len(a) > 1:
-        cmd_approve(ROOT / "campaigns" / a[1])
+        cmd_approve(ROOT / "campaigns" / a[1], a[2:] or None)
         return 0
     if a[0] == "status":
         return cmd_run(True, 45, status_only=True)
