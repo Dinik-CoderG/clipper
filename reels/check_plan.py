@@ -33,6 +33,7 @@ YT_TITLE_MAX = 100           # YouTube's hard limit; ~40 chars show in the Short
 IG_FEED_CUT = 125            # roughly where the feed cuts a caption to "... more" (it moves a little by device)
 SAFE_GAP_MIN = 30            # minutes between two posts on the same platform (the user's rule, 6 Dec 2026)
 US_HOURS_ET = (9, 23)        # every post strictly inside 09:00-23:00 US Eastern
+AWAKE_IST = (9 * 60, 22 * 60 + 30)   # the owner is asleep 23:00-09:00 IST and submits links by hand within 30 min
 MAX_SPAN_DAYS = 3            # a campaign's posts all go out within 3 days of its first post
 PER_DAY_TARGET, MIN_CLIPS = 6, 18
 VIOLENT_WORDS = ["kill", "kills", "killed", "killing", "murder", "dead", "death", "blood", "bloody", "shoot",
@@ -194,6 +195,9 @@ def account_checks(posts: list[dict], rules: dict) -> list[tuple[str, str]]:
         if not (US_HOURS_ET[0] * 60 <= e.hour * 60 + e.minute <= US_HOURS_ET[1] * 60):
             out.append(("FAIL", f"{p['id']}: {p['date']} {p['time']} IST is {e:%H:%M} US Eastern, outside US hours "
                                 f"({US_HOURS_ET[0]:02d}:00-{US_HOURS_ET[1]:02d}:00 ET)"))
+        hh, mm = (int(x) for x in p["time"].split(":"))
+        if not (AWAKE_IST[0] <= hh * 60 + mm <= AWAKE_IST[1]):
+            out.append(("FAIL", f"{p['id']}: {p['time']} IST is outside the owner's waking hours (09:00-22:30 IST)"))
     if stamps and (stamps[-1] - stamps[0]).total_seconds() > MAX_SPAN_DAYS * 86400:
         out.append(("FAIL", f"posts run {(stamps[-1] - stamps[0]).total_seconds() / 86400:.1f} days; the rule is within "
                             f"{MAX_SPAN_DAYS} days of the first post"))

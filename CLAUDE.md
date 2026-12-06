@@ -67,7 +67,9 @@ voice.py (+ voice_worker.py in .venv-voice for Chatterbox, voice_vs.py for Voice
 - Posting window (the user's rule, 6 Dec 2026, beats every other timing default): every campaign's posts go out
   within 3 days of its first post, however many clips; aim for at least 18 clips per campaign, 6 posts a day;
   every post time strictly inside US hours, 09:00-23:00 US Eastern (19:30-09:30 IST while the US is on standard
-  time, 18:30-08:30 IST in summer); posts at least 30 min apart. `check_plan.py` fails a plan that breaks this.
+  time, 18:30-08:30 IST in summer); posts at least 30 min apart; and every post time also inside the owner's
+  waking hours, 09:00-22:30 IST (asleep 23:00-09:00 IST; links are submitted by hand within 30 min). In winter
+  that leaves 19:30-22:30 IST (and 09:00-09:30 IST). `check_plan.py` fails a plan that breaks this.
 - Account safety: no bots, auto-posters that need a password,
   boosting, ads, Trial Reels, hidden likes, caption edits after posting, or deleting before the keep-live date.
 - Instagram allows 5 hashtags per post. Reels over 3 minutes aren't recommended.
