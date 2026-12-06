@@ -253,7 +253,9 @@ def yt_post(it: dict) -> dict:
         status["publishAt"] = it["when"].astimezone(timezone.utc).strftime("%Y-%m-%dT%H:%M:%S.000Z")
     if p.get("ai_voice") or p.get("ai_generated"):
         status["containsSyntheticMedia"] = True
-    meta = {"snippet": {"title": title, "description": p.get("caption", ""), "categoryId": str(it["chan"].get("yt_category", "20"))},
+    lang = it["chan"].get("yt_language", "en")    # the spoken language: YouTube uses it to pick who sees the Short first
+    meta = {"snippet": {"title": title, "description": p.get("caption", ""), "categoryId": str(it["chan"].get("yt_category", "20")),
+                        "defaultLanguage": lang, "defaultAudioLanguage": lang},
             "status": status}
     size = clip.stat().st_size
     _, hdr = http("POST", f"{G_API}/upload/youtube/v3/videos", params={"uploadType": "resumable", "part": "snippet,status"},
