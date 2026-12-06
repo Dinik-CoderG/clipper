@@ -189,15 +189,17 @@ When the footage is people talking, the clip is built from the **words**, not fr
 ## 6. Plan
 1. Write `plan\posts.json` (fields as in `campaigns\_template\plan\posts.json`):
    - Platforms: only those the campaign pays **and** the user posts to (Instagram; YouTube Shorts when paid).
-   - Times: the channel's `post_times_ist` in `channels.json` (default 20:30, then 23:00 IST). Keep posts
-     120+ min apart **per channel**, counting every other plan with the same `channel` in its `rules.json` and its organic posts. Best clips first; if there's a launch date, a countdown post the
-     day before.
+   - Times (the user's standing rule, see CLAUDE.md "Posting window"): the whole campaign posts within **3 days**
+     of its first post, **6 posts a day**, aiming for **18+ clips** per campaign; every time strictly inside **US
+     hours, 09:00-23:00 US Eastern** (19:30-09:30 IST in winter); posts **30+ min apart per channel**, counting
+     every other plan with the same `channel` and its organic posts. Spread a day's 6 across the window; best clips
+     in the US-evening slots (18:00-22:00 ET). If there's a launch date, a countdown post the day before.
    - Caption: keyword-first fan line + a question or send/tag prompt, required tags, then disclosure and hashtags
      exactly as `rules.json` says. Own words; never copy other clippers. `yt_title` (4-6 words) for YouTube.
    - `pinned`, `audio` (from the music rule), `why` (outlier proof).
 2. **Organic posts are not part of this skill** (the `gamer-organic` skill makes them). But read any active
    `campaigns\own_*\plan\posts.json` for the same dates, so posts on the account stay
-   120+ min apart. Never add a voice, mods or organic footage to campaign clips.
+   30+ min apart. Never add a voice, mods or organic footage to campaign clips.
 3. `reels\check_plan.py <slug>`; fix every FAIL and clear violent-wording WARNs, re-run until it passes. It writes
    `schedule.csv` and `schedule.ics`.
 

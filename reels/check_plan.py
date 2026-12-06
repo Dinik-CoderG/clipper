@@ -31,7 +31,10 @@ IG_MAX_HASHTAGS = 5          # Instagram's limit since Dec 2025
 IG_MAX_SECONDS = 180         # Instagram doesn't recommend Reels over 3 minutes
 YT_TITLE_MAX = 100           # YouTube's hard limit; ~40 chars show in the Shorts feed
 IG_FEED_CUT = 125            # roughly where the feed cuts a caption to "... more" (it moves a little by device)
-SAFE_GAP_MIN = 120           # minutes between two posts on the same platform
+SAFE_GAP_MIN = 30            # minutes between two posts on the same platform (the user's rule, 6 Dec 2026)
+US_HOURS_ET = (9, 23)        # every post strictly inside 09:00-23:00 US Eastern
+MAX_SPAN_DAYS = 3            # a campaign's posts all go out within 3 days of its first post
+PER_DAY_TARGET, MIN_CLIPS = 6, 18
 VIOLENT_WORDS = ["kill", "kills", "killed", "killing", "murder", "dead", "death", "blood", "bloody", "shoot",
                  "shooting", "headshot", "execute", "execution", "massacre", "gore", "stab", "slaughter"]
 
@@ -180,6 +183,22 @@ def account_checks(posts: list[dict], rules: dict) -> list[tuple[str, str]]:
             gap = (b - a).total_seconds() / 60
             if gap < SAFE_GAP_MIN:
                 out.append(("WARN", f"{pl}: {ia} and {ib} are {gap:.0f} min apart; space posts {SAFE_GAP_MIN}+ min"))
+    from zoneinfo import ZoneInfo
+    ist, et = ZoneInfo("Asia/Kolkata"), ZoneInfo("America/New_York")
+    stamps = sorted(datetime.fromisoformat(f"{p['date']}T{p['time']}").replace(tzinfo=ist) for p in posts
+                    if not p.get("organic"))
+    for p in posts:
+        if p.get("organic"):
+            continue
+        e = datetime.fromisoformat(f"{p['date']}T{p['time']}").replace(tzinfo=ist).astimezone(et)
+        if not (US_HOURS_ET[0] * 60 <= e.hour * 60 + e.minute <= US_HOURS_ET[1] * 60):
+            out.append(("FAIL", f"{p['id']}: {p['date']} {p['time']} IST is {e:%H:%M} US Eastern, outside US hours "
+                                f"({US_HOURS_ET[0]:02d}:00-{US_HOURS_ET[1]:02d}:00 ET)"))
+    if stamps and (stamps[-1] - stamps[0]).total_seconds() > MAX_SPAN_DAYS * 86400:
+        out.append(("FAIL", f"posts run {(stamps[-1] - stamps[0]).total_seconds() / 86400:.1f} days; the rule is within "
+                            f"{MAX_SPAN_DAYS} days of the first post"))
+    if stamps and len(stamps) < MIN_CLIPS:
+        out.append(("WARN", f"{len(stamps)} posts; the target is {MIN_CLIPS}+ per campaign, {PER_DAY_TARGET} a day"))
     files = Counter((pl, p["file"]) for p in posts for pl in p.get("platforms", ["instagram"]))
     for (pl, f), n in files.items():
         cap = rules.get("max_reposts")
