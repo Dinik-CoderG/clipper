@@ -191,9 +191,9 @@ When the footage is people talking, the clip is built from the **words**, not fr
    - Platforms: only those the campaign pays **and** the user posts to (Instagram; YouTube Shorts when paid).
    - Times (the user's standing rule, see CLAUDE.md "Posting window"): the whole campaign posts within **3 days**
      of its first post, **6 posts a day**, aiming for **18+ clips** per campaign; every time strictly inside **US
-     hours, 09:00-23:00 US Eastern** (19:30-09:30 IST in winter); posts **30+ min apart per channel**, counting
-     every other plan with the same `channel` and its organic posts. Spread a day's 6 across the window; best clips
-     in the US-evening slots (18:00-22:00 ET). If there's a launch date, a countdown post the day before.
+     hours, 09:00-23:00 US Eastern** (19:30-09:30 IST in winter) **and inside the owner's waking hours, 09:00-22:30
+     IST** (so in winter 19:30-22:30 IST); posts **30+ min apart per channel**, counting
+     every other plan with the same `channel` and its organic posts. Spread a day's 6 across the window. If there's a launch date, a countdown post the day before.
    - Caption: keyword-first fan line + a question or send/tag prompt, required tags, then disclosure and hashtags
      exactly as `rules.json` says. Own words; never copy other clippers. `yt_title` (4-6 words) for YouTube.
    - `pinned`, `audio` (from the music rule), `why` (outlier proof).
