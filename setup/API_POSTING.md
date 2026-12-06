@@ -33,7 +33,8 @@ the Facebook-login kind.
 ## YouTube (one Google project for all channels)
 
 1. https://console.cloud.google.com/ > create a project > APIs & Services > Library > enable
-   **YouTube Data API v3**.
+   **YouTube Data API v3**, and also **YouTube Analytics API** (for `reels\yt_stats.py`: watch %, traffic
+   sources, countries, retention; the sign-in post_api.py already does is enough for it).
 2. OAuth consent screen (Google Auth Platform): user type **External**, app name and your email, and add your own
    Google account under Audience > Test users.
 3. Press **Publish app** so the status is "In production". Otherwise Google ends the sign-in every 7 days. For an
