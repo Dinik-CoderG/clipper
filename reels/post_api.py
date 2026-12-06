@@ -297,7 +297,8 @@ def yt_auth(channel: str) -> None:
     redirect = f"http://127.0.0.1:{srv.server_port}"
     url = G_AUTH + "?" + urllib.parse.urlencode({
         "client_id": cid, "redirect_uri": redirect, "response_type": "code", "access_type": "offline", "prompt": "consent",
-        "state": state, "scope": "https://www.googleapis.com/auth/youtube.upload https://www.googleapis.com/auth/youtube.readonly"})
+        "state": state, "scope": "https://www.googleapis.com/auth/youtube.upload https://www.googleapis.com/auth/youtube.readonly "
+                 "https://www.googleapis.com/auth/youtube.force-ssl"})
     print(f"Sign in with the Google account that owns the channel for {channel}, pick that channel, and allow:\n{url}\n")
     webbrowser.open(url)
     srv.timeout = 300
