@@ -185,9 +185,9 @@ def account_checks(posts: list[dict], rules: dict) -> list[tuple[str, str]]:
                 out.append(("WARN", f"{pl}: {ia} and {ib} are {gap:.0f} min apart; space posts {SAFE_GAP_MIN}+ min"))
     from zoneinfo import ZoneInfo
     ist, et = ZoneInfo("Asia/Kolkata"), ZoneInfo("America/New_York")
-    stamps = sorted(datetime.fromisoformat(f"{p['date']}T{p['time']}").replace(tzinfo=ist) for p in posts
-                    if not p.get("organic"))
-    for p in posts:
+    batch = [p for p in posts if not p.get("organic") and not p.get("posted")]   # what is still to go out
+    stamps = sorted(datetime.fromisoformat(f"{p['date']}T{p['time']}").replace(tzinfo=ist) for p in batch)
+    for p in batch:
         if p.get("organic"):
             continue
         e = datetime.fromisoformat(f"{p['date']}T{p['time']}").replace(tzinfo=ist).astimezone(et)
@@ -302,6 +302,7 @@ def main() -> int:
             sys.exit(f"missing {p}")
     rules = json.loads(rules_path.read_text(encoding="utf-8-sig"))
     posts = json.loads(posts_path.read_text(encoding="utf-8-sig"))
+    posts = [p for p in posts if not p.get("dropped")]       # replaced cuts the owner deleted: not checked, not exported
     fails = 0
     for p in posts:
         res = check_post(p, rules, root)
