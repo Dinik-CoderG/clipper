@@ -198,9 +198,10 @@ def account_checks(posts: list[dict], rules: dict) -> list[tuple[str, str]]:
         hh, mm = (int(x) for x in p["time"].split(":"))
         if not (AWAKE_IST[0] <= hh * 60 + mm <= AWAKE_IST[1]):
             out.append(("FAIL", f"{p['id']}: {p['time']} IST is outside the owner's waking hours (09:00-22:30 IST)"))
-    if stamps and (stamps[-1] - stamps[0]).total_seconds() > MAX_SPAN_DAYS * 86400:
+    span = (rules.get("posting") or {}).get("max_span_days", MAX_SPAN_DAYS)   # the owner's per-campaign choice wins
+    if stamps and (stamps[-1] - stamps[0]).total_seconds() > span * 86400:
         out.append(("FAIL", f"posts run {(stamps[-1] - stamps[0]).total_seconds() / 86400:.1f} days; the rule is within "
-                            f"{MAX_SPAN_DAYS} days of the first post"))
+                            f"{span} days of the first post"))
     if stamps and len(stamps) < MIN_CLIPS:
         out.append(("WARN", f"{len(stamps)} posts; the target is {MIN_CLIPS}+ per campaign, {PER_DAY_TARGET} a day"))
     files = Counter((pl, p["file"]) for p in posts for pl in p.get("platforms", ["instagram"]))
