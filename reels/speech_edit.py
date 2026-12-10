@@ -23,7 +23,7 @@ clips_spec.json:
  "cam": [0, 0.33, 0.2, 0.2], "hook_y": 640, # layout "stack": facecam rect + hook position (also per clip)
  "logo": {"path": "brief/logo.png"},      # optional required logo (also per clip)
  # each clip may also set its own "source" (window file) when the clips come from different files
- "fixes": [["tech crunch", "TechCrunch "]],   # Whisper mishearings: same number of words each side
+ "fixes": [["tech crunch", "TechCrunch"]],    # Whisper mishearings: same or fewer words on the right ("N scale" -> "Nscale")
  "clips": [{"id": "01_why_raise_money", "hook": "Why are you *raising money?*", "tags": {...},
             "segments": [[2326, "I wanna hear", "scale much faster?"], ...]}]}   # near-seconds, first words, last words
 (An older spec that is just the list of clips also works; the other settings then use their defaults.)
@@ -71,12 +71,17 @@ def load_words(root, source, fixes):
             merged.append(w)
     for old, new in fixes:
         o, n = old.split(" "), new.split(" ")
-        if len(o) != len(n):
-            sys.exit(f"fix must keep the word count: {old!r} -> {new!r}")
-        for i in range(len(merged) - len(o) + 1):
+        if len(n) > len(o):
+            sys.exit(f"a fix may keep or shrink the word count, not grow it: {old!r} -> {new!r}")
+        i = 0
+        while i <= len(merged) - len(o):
             if all(merged[i + k][2] == o[k] for k in range(len(o))):
-                for k in range(len(o)):
+                for k in range(len(n) - 1):
                     merged[i + k][2] = n[k]
+                last = merged[i + len(n) - 1]          # the last new word spans the rest of the old ones ("N scale" -> "Nscale")
+                last[2], last[1] = n[-1], merged[i + len(o) - 1][1]
+                del merged[i + len(n):i + len(o)]
+            i += 1
     return merged
 
 

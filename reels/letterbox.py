@@ -3,7 +3,7 @@ between black bars, a fixed headline in the top bar for the whole clip, the brie
 quiet music bed under the original sound.
 
 usage: letterbox.py <campaign> <clip id> "<headline with one *word* highlighted>" [--music <file>] [--music-db -18]
-                    [--logo <path in campaign>] [--logo-width 300]
+                    [--logo <path in campaign>] [--logo-width 300] [--logo-y 50] [--headline-y 150] [--headline-size 58]
 Reads/writes <campaign>\clips\<id>.mp4 in place (the un-letterboxed render is kept as analysis\raw\<id>.raw.mp4).
 
 Layout (1080x1920): logo at y 50, headline from y 150 (max 2 lines, inside the top bar), picture = the render's
@@ -66,7 +66,7 @@ def main() -> int:
     if not raw.exists():
         clip.rename(raw)
     tmp = camp / "clips" / f"{a[1]}.headline.png"
-    headline_png(a[2], tmp)
+    headline_png(a[2], tmp, y0=int(opt("--headline-y", 150)), size=int(opt("--headline-size", 58)))
     dur = float(subprocess.run(["ffprobe", "-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0", str(raw)],
                                capture_output=True, text=True, check=True).stdout)
     inputs = ["-i", str(raw), "-loop", "1", "-i", str(tmp)]
@@ -77,7 +77,7 @@ def main() -> int:
     if logo:
         lw = int(opt("--logo-width", 300))
         inputs += ["-i", str(camp / logo)]
-        fc += f";[{k}:v]scale={lw}:-1[lg];[{last}][lg]overlay=({W}-{lw})/2:50[v1]"
+        fc += f";[{k}:v]scale={lw}:-1[lg];[{last}][lg]overlay=({W}-{lw})/2:{int(opt("--logo-y", 50))}[v1]"
         last, k = "v1", k + 1
     music = opt("--music")
     if music:
