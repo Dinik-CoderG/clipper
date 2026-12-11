@@ -18,7 +18,7 @@ edit.json:
   "cta_secs": 2.0,
   "cam": [0.0, 0.32, 0.205, 0.21],                    # layout "stack": facecam rect (x, y, w, h, 0-1 of source)
   "hook_y": 625,                                      # hook position without a frame (default 310)
-  "layout": "full",                                   # default for beats: full (9:16 crop) | wide (1:1 on blur)
+  "layout": "full",                                   # default for beats: full (9:16 crop) | wide (1:1 on blur) | fit (whole frame on blur)
                                                       # | stack (facecam on top, the whole game frame below,
                                                       #   its own small facecam kept, "blur_cam": true hides it; needs "cam"; hook on the seam)
                                                       # | setup (plays on the monitor of the channel's desk frame)
@@ -497,6 +497,13 @@ def render_beat(tmp, idx, beat, default_layout, srcdir):
         cw = min(sw, round(sh * 9 / 16))
         cx = max(0, min(sw - cw, round(sw * fx - cw / 2)))
         vf = f"[0:v]{pre},crop={cw}:{sh}:{cx}:0,scale={W}:{H}:flags=lanczos,{zoom}:s={W}x{H},setsar=1[v]"
+    elif layout == "fit":   # the whole frame, nothing cropped (two-shots where people sit at the edges), on a blurred fill
+        fh2 = 2 * round(W * sh / sw / 2)
+        vf = (f"[0:v]{pre},split[a][b];"
+              f"[a]crop={round(sh * 9 / 16)}:{sh},scale=270:480,boxblur=12:2,eq=brightness=-0.22,"
+              f"scale={W}:{H},setsar=1[bg];"
+              f"[b]scale={W}:{fh2}:flags=lanczos,{zoom}:s={W}x{fh2},setsar=1[fg];"
+              f"[bg][fg]overlay=0:{(H - fh2) // 2 - 40}[v]")
     else:  # wide: square crop of the action over a blurred, darkened copy of the same shot
         side = min(sw, sh)
         cx = max(0, min(sw - side, round(sw * fx - side / 2)))
