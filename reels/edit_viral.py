@@ -247,9 +247,12 @@ def caption_card(draw, text, stroke=9):
     """Draw one caption card inside the safe area: at most CAP_MAX_W wide and ending above the apps' bottom block.
     A card that would need a third line gets a smaller size first, then moves up."""
     probe = ImageDraw.Draw(Image.new("RGBA", (W, H)))
-    for size in (78, 72, 66, 60):
+    longest = max(text.replace("*", "").split(), key=len, default="")
+    for size in (78, 72, 66, 60, 54, 48, 44):
         lines = round((rich(probe, 0, text, size, stroke=stroke, max_w=CAP_MAX_W)) / int(size * 1.15))
-        if lines <= 2:
+        # one long word ("MICROMANAGEMENT") must fit on its own line too, or it runs under the apps' button column
+        word_w = probe.textlength(longest, font=ImageFont.truetype(FONT, size)) + 2 * stroke
+        if lines <= 2 and word_w <= CAP_MAX_W:
             break
     y = min(CAP_Y, SAFE_BOTTOM - lines * int(size * 1.15) - 8)
     return rich(draw, max(CAP_BAND[1] + 6, y), text, size, stroke=stroke, max_w=CAP_MAX_W)
